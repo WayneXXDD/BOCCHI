@@ -5,8 +5,6 @@ namespace OccultCrescentHelper.Fates;
 
 public struct FateData
 {
-    public IFate? fate;
-
     public uint id;
 
     public string Name;

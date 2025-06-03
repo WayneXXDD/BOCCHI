@@ -1,6 +1,5 @@
 using System;
 using Dalamud.Plugin.Services;
-using ImGuiNET;
 using OccultCrescentHelper.Modules;
 
 namespace OccultCrescentHelper.Fates;
@@ -29,7 +28,7 @@ public class FatesModule : Module, IDisposable
 
     public void Draw()
     {
-        if (!enabled)
+        if (!enabled || !Helpers.IsInOccultCrescent())
         {
             return;
         }
@@ -39,7 +38,7 @@ public class FatesModule : Module, IDisposable
 
     public void Tick(IFramework framework)
     {
-        if (!enabled)
+        if (!enabled || !Helpers.IsInOccultCrescent())
         {
             return;
         }
