@@ -38,6 +38,30 @@ public class MainWindow : OcelotMainWindow
             IconOffset = new(2, 2),
             ShowTooltip = () => ImGui.SetTooltip("Emergency Stop"),
         });
+
+        TitleBarButtons.Add(new() {
+            Click = (m) => {
+                if (m != ImGuiMouseButton.Left)
+                {
+                    return;
+                }
+
+                var automatorModule = plugin.modules.GetModule<AutomatorModule>();
+                if (!automatorModule.config.Enabled)
+                {
+                    automatorModule.config.Enabled = true;
+                }
+                else
+                {
+                    automatorModule.config.Enabled = false;
+                    plugin.ipc.GetProvider<VNavmesh>()?.Stop();
+                    Plugin.Chain.Abort();
+                }
+            },
+            Icon = FontAwesomeIcon.Skull,
+            IconOffset = new(2, 2),
+            ShowTooltip = () => ImGui.SetTooltip("Toggle Illegal Mode"),
+        });
     }
 
     public override void Draw()
