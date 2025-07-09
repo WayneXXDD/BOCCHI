@@ -2,11 +2,7 @@
 
 namespace BOCCHI.ActionHelpers;
 
-public static class Actions
+public static partial class Actions
 {
-    // General
     public static Action Sprint { get; private set; } = new(ActionType.GeneralAction, 4);
-
-    // OC
-    public static Action BattleBell { get; private set; } = new(ActionType.GeneralAction, 31);
 }
