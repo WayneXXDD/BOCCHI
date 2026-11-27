@@ -1,4 +1,5 @@
 using BOCCHI.ActionHelpers;
+using BOCCHI.Chains;
 using BOCCHI.Modules.Automator;
 using BOCCHI.Modules.StateManager;
 using BOCCHI.Data;
@@ -43,6 +44,12 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
 
     private readonly CarrotWalkStuckWatch northWatch = new(new(
         TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(18), 2));
+    private readonly CarrotNavigationRecovery navigationRecovery = new(
+        work => { _ = Svc.Framework.RunOnTick(work); },
+        exception => Svc.Log.Warning(exception, "Could not finish cancelling a North Horn carrot route."));
+    private Vector3? pendingNudge;
+    private bool northMountPrepared;
+    private DateTime? navigationWaitSince;
     private uint? northNavigationNode;
     private bool approachViaReached;
     private bool recoveredWrongFloor;
@@ -58,20 +65,10 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         {
             if (Svc.Objects.LocalPlayer?.IsDead == true)
             {
-                if (IsRunning && Pause(DeathPauseReason)) resumeAfterDeath = true;
+                PauseForDeath();
                 return;
             }
-            if (resumeAfterDeath)
-            {
-                if (!IsPaused || PauseReason != DeathPauseReason) resumeAfterDeath = false;
-                else if (Svc.Objects.LocalPlayer != null &&
-                         !Svc.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] &&
-                         !Svc.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51])
-                {
-                    resumeAfterDeath = false;
-                    Resume(); // A fresh route over the remaining pads, starting at the actual respawn position.
-                }
-            }
+            ResumeAfterDeathIfReady();
             if (IsRunning && (Plugin.Chain.IsRunning || (stepIndex < Steps.Count && CurrentStep.Type != PathfinderStepType.WalkToNode)))
                 northWatch.RestartProgress();
         }
@@ -79,8 +76,57 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         base.Update();
     }
 
+    // Both the hunter tick and the automator's death cleanup must preserve the same pause.
+    public bool PauseForDeath()
+    {
+        if (!ZoneData.IsInNorthHorn()) return false;
+        if (IsPaused && PauseReason == DeathPauseReason)
+        {
+            resumeAfterDeath = true;
+            return true;
+        }
+        if (!IsRunning || !Pause(DeathPauseReason)) return false;
+        resumeAfterDeath = true;
+        return true;
+    }
+
+    private void ResumeAfterDeathIfReady()
+    {
+        if (!resumeAfterDeath) return;
+        if (!IsPaused || PauseReason != DeathPauseReason)
+        {
+            resumeAfterDeath = false;
+            return;
+        }
+        if (Svc.Objects.LocalPlayer is not { IsDead: false } ||
+            Svc.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] ||
+            Svc.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51])
+            return;
+
+        resumeAfterDeath = false;
+        Resume(); // Replan only unfinished pads from the actual resurrection/Return position.
+    }
+
     protected override void OnNodeNavigationReset()
     {
+        if (ZoneData.IsInNorthHorn() || northNavigationNode != null)
+        {
+            try
+            {
+                if (m.TryGetIPCSubscriber<Ocelot.IPC.VNavmesh>(out var navigation) && navigation != null)
+                {
+                    AggroAvoidanceNavigation.Stop(navigation);
+                    navigationRecovery.Stop(navigation);
+                }
+            }
+            catch (Exception exception)
+            {
+                Svc.Log.Warning(exception, "Could not cancel a North Horn carrot route during cleanup.");
+            }
+        }
+        pendingNudge = null;
+        northMountPrepared = false;
+        navigationWaitSince = null;
         northNavigationNode = null;
         approachViaReached = false;
         recoveredWrongFloor = false;
@@ -101,6 +147,16 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         }
         StuckJumpRecovery.SetCarrotNavigation(true);
         var now = DateTime.UtcNow;
+        if (navigationRecovery.IsDraining || !vnav.IsReady())
+        {
+            navigationWaitSince ??= now;
+            return false;
+        }
+        if (navigationWaitSince is { } waitedFrom)
+        {
+            northWatch.DelayBy(now - waitedFrom);
+            navigationWaitSince = null;
+        }
         var target = destination;
         if (!approachViaReached && NorthHornCarrotRoute.TryApproachVia(nodeId, out var via))
         {
@@ -121,6 +177,14 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
             northWatch.RestartProgress(now);
             return false;
         }
+        if (pendingNudge is { } nudge)
+        {
+            pendingNudge = null;
+            AggroAvoidanceNavigation.PathfindAndMoveToUnmodified(vnav, nudge, false);
+            nudgeUntil = now.AddSeconds(3);
+            nextNorthRequest = nudgeUntil;
+            return false;
+        }
         if (now < nudgeUntil) return false;
         var watchKey = (long)nodeId + (target == destination ? 0L : 1L << 32);
         var recovery = northWatch.Tick(watchKey, Vector3.Distance(Player.Position, target), now);
@@ -131,11 +195,11 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         }
         if (recovery == CarrotWalkStuckWatch.Action.Nudge)
         {
-            StopNorthMovement();
             var sideways = NorthHornCarrotRoute.LateralNudge(Player.Position, target);
             var floor = vnav.FindPointOnFloor(sideways, false, 2f);
+            StopNorthMovement();
             if (floor.HasValue && MathF.Abs(floor.Value.Y - Player.Position.Y) <= 6f)
-                AggroAvoidanceNavigation.PathfindAndMoveToUnmodified(vnav, floor.Value, false);
+                pendingNudge = floor.Value;
             nudgeUntil = now.AddSeconds(3);
             shortPathRequests = 0;
             nextNorthRequest = nudgeUntil;
@@ -159,9 +223,20 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
             Svc.Log.Info($"Carrot hunt: recalculating the North Horn segment to node {nodeId}.");
         }
 
-        if (!NavigationActivityState.IsActive(vnav.IsRunning(), vnav.IsSimpleMoveInProgress(), vnav.IsPathfinding())
+        if (!navigationRecovery.IsDraining && !NavigationActivityState.IsActive(vnav.IsRunning(), vnav.IsSimpleMoveInProgress(), vnav.IsPathfinding())
             && now >= nextNorthRequest && shortPathRequests < 3)
         {
+            // The opt-in handler bypasses the legacy handler below, so keep its mount-before-move gate.
+            if (!northMountPrepared)
+            {
+                northMountPrepared = true;
+                if (ShouldMountForTravel())
+                {
+                    northWatch.RestartProgress(now);
+                    StepProcessor.SubmitFront(ChainHelper.MountChain());
+                    return false;
+                }
+            }
             // Use vnavmesh's complete path query; do not replace it with raw monster-avoidance arcs.
             // This is scoped to North Horn Carrot Hunt; the other modes keep their original routing.
             var accepted = AggroAvoidanceNavigation.PathfindAndMoveToUnmodified(vnav, target, false);
@@ -172,7 +247,12 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         return false;
     }
 
-    private void StopNorthMovement() => AggroAvoidanceNavigation.Stop(vnav);
+    private void StopNorthMovement()
+    {
+        var navigation = vnav;
+        AggroAvoidanceNavigation.Stop(navigation);
+        navigationRecovery.Stop(navigation);
+    }
 
     protected override bool OnTransitFailure(string reason)
     {

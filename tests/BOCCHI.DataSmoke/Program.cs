@@ -24,6 +24,9 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Text.Json;
 
+try
+{
+
 static void Assert(bool condition, string message)
 {
     if (!condition)
@@ -3365,4 +3368,12 @@ Assert(SelfDefensePolicy.ShouldDefend(noActivity: true, isWaitActivity: false, p
     "An attacked player fights back while idle or waiting at a pot or the tower pad, but not inside a FATE, CE or coffer farm.");
 
 CarrotPortChecks.Run();
+CarrotLifecycleChecks.Run();
+CarrotNavigationChecks.Run();
 Console.WriteLine("BOCCHI 7.55 North Horn data, lifecycle, config, translation, routing, precompute, and vnavmesh availability smoke tests passed.");
+}
+catch (Exception exception)
+{
+    Console.Error.WriteLine(exception);
+    Environment.ExitCode = 1; // Report test failures without invoking Windows crash reporting.
+}

@@ -39,8 +39,9 @@ public sealed class Plugin : OcelotPlugin
         if (configRoot != null)
         {
             // Keep the BOCCHI assembly/config identity and back up the original before any migration.
-            BOCCHI.Modules.Carrots.CarrotUpgradeBackup.Ensure(
-                System.IO.Path.Combine(configRoot, "BOCCHI.json"), plugin.ConfigDirectory.FullName);
+            BOCCHI.Modules.Carrots.CarrotUpgradeBackup.TryEnsure(
+                System.IO.Path.Combine(configRoot, "BOCCHI.json"), plugin.ConfigDirectory.FullName,
+                exception => Svc.Log.Warning(exception, "Could not create the pre-carrot-upgrade backup; current settings were not changed."));
         }
         Config = plugin.GetPluginConfig() as Config ?? new Config();
         if (Config.Migrate())

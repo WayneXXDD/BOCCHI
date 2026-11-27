@@ -6,6 +6,20 @@ namespace BOCCHI.Modules.Carrots;
 // Runs before GetPluginConfig/Migrate. It never rewrites the user's current settings.
 public static class CarrotUpgradeBackup
 {
+    public static bool TryEnsure(string configurationFile, string configurationDirectory, Action<Exception> reportFailure)
+    {
+        try
+        {
+            Ensure(configurationFile, configurationDirectory);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            reportFailure(exception);
+            return false;
+        }
+    }
+
     public static void Ensure(string configurationFile, string configurationDirectory)
     {
         if (!File.Exists(configurationFile)) return;

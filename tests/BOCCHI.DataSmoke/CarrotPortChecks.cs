@@ -21,6 +21,13 @@ public static class CarrotPortChecks
     {
         var points = NorthHornCarrotRoute.Merge([]);
         Check(points.Count == 25, "A fresh North Horn install must have all 25 authored base pads.");
+        // Independent data fixture copied verbatim from upstream tag 4.3.0.0, AGPL-3.0-or-later.
+        var upstream = JObject.Parse(File.ReadAllText("tests/BOCCHI.DataSmoke/Fixtures/north-horn-carrots-4.3.0.0.json"));
+        Check((uint)upstream["territoryId"]! == 1346, "The reference fixture must describe North Horn.");
+        var upstreamPoints = ((JArray)upstream["carrots"]!).Select(c =>
+            new Vector3((float)c["x"]!, (float)c["y"]!, (float)c["z"]!)).ToArray();
+        Check(upstreamPoints.Length == points.Count && upstreamPoints.All(p => points.Values.Contains(p)),
+            "All 25 shipped positions must match the independently pinned upstream release data.");
         var stale = new Vector3(-581f, 160f, 791f);
         var corrected = new Vector3(-580.706f, 160.923f, 794.941f);
         var extra = new Vector3(1300f, 10f, 1200f);
@@ -57,6 +64,14 @@ public static class CarrotPortChecks
             Check(watch.Tick(1,100,clock.AddSeconds(cycle+18)) == expected,
                 "Repeated stalls must end in skipping the node, not an endless navigation loop.");
         }
+        watch.Reset();
+        watch.Tick(1,100,clock);
+        Check(watch.Tick(1,100,clock.AddSeconds(10)) == CarrotWalkStuckWatch.Action.Nudge,
+            "Set up a pending nudge before a slow navigation cancellation.");
+        watch.DelayBy(TimeSpan.FromSeconds(15));
+        Check(watch.Tick(1,100,clock.AddSeconds(32)) == CarrotWalkStuckWatch.Action.None &&
+              watch.Tick(1,100,clock.AddSeconds(33)) == CarrotWalkStuckWatch.Action.Repath,
+            "Waiting for old navigation to drain must preserve the recovery stage and its finite escalation budget.");
         watch.Reset();
         watch.Tick(1,100,clock);
         watch.Tick(1,80,clock.AddSeconds(9));
@@ -96,6 +111,12 @@ public static class CarrotPortChecks
             File.WriteAllText(source, "{\"Version\":4,\"MountConfig\":{\"Mount\":1}}");
             CarrotUpgradeBackup.Ensure(source,configDir);
             Check(File.ReadAllText(backup) == original, "Later reloads must never overwrite the first pre-upgrade backup.");
+            var blocker = Path.Combine(backupRoot, "not-a-directory");
+            File.WriteAllText(blocker, "blocked");
+            Exception? reported = null;
+            Check(!CarrotUpgradeBackup.TryEnsure(source,blocker,exception => reported=exception)
+                  && reported is IOException && (int)JObject.Parse(File.ReadAllText(source))["MountConfig"]!["Mount"]! == 1,
+                "A backup write failure must be reported without throwing or rewriting the current settings.");
         }
         finally
         {

@@ -47,6 +47,12 @@ public sealed class CarrotWalkStuckWatch
         nudgeIssued = false;
     }
 
+    // A navigation drain pauses elapsed time without erasing the pending nudge/repath stage.
+    public void DelayBy(TimeSpan duration)
+    {
+        if (key != null && duration > TimeSpan.Zero) startedUtc += duration;
+    }
+
     public void CapEscalateAfter(TimeSpan maxRemaining, DateTime? utcNow = null)
     {
         if (!nudgeIssued || key == null || maxRemaining <= TimeSpan.Zero)

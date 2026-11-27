@@ -1451,7 +1451,7 @@ public abstract class Hunter
         return false;
     }
 
-    private bool ShouldMountForTravel()
+    protected bool ShouldMountForTravel()
     {
         return m.PluginConfig.TeleporterConfig.ShouldMount
                && CanMountForTravel()

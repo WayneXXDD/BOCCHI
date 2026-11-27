@@ -1,4 +1,4 @@
-﻿using Ocelot.Modules;
+using Ocelot.Modules;
 using Ocelot.Windows;
 using System.Collections.Generic;
 
@@ -101,6 +101,11 @@ public class CarrotsModule(Plugin plugin, Config config) : Module(plugin, config
     public void StopHunt()
     {
         hunter?.Stop();
+    }
+
+    public void StopHuntForDeath()
+    {
+        if (hunter?.PauseForDeath() != true) StopHunt();
     }
 
     public bool TryStartHunt(out string error)

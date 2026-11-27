@@ -1,4 +1,4 @@
-﻿using ECommons.Automation;
+using ECommons.Automation;
 using BOCCHI.Modules.Automator.Pots;
 using BOCCHI.Modules.Buff;
 using BOCCHI.Modules.Carrots;
@@ -449,7 +449,7 @@ public class AutomatorModule : Module
         _ = Svc.Framework.RunOnTick(CompleteStopRequest);
     }
 
-    private void StopLocalAutomation()
+    private void StopLocalAutomation(bool preserveNorthHornCarrotForDeath = false)
     {
         AggroAvoidanceNavigation.Stop();
         TryStopStep(instanceRotation.Reset, "reset instance rotation");
@@ -463,7 +463,10 @@ public class AutomatorModule : Module
         }
         if (TryGetModule<CarrotsModule>(out var carrots) && carrots != null)
         {
-            TryStopStep(carrots.StopHunt, "stop carrot hunting");
+            if (preserveNorthHornCarrotForDeath)
+                TryStopStep(carrots.StopHuntForDeath, "pause North Horn carrot hunting for death");
+            else
+                TryStopStep(carrots.StopHunt, "stop carrot hunting");
         }
         // The farmer stops a Pots & Treasure run it started once the pot is
         // done; that stop must leave the farmer running.
@@ -540,7 +543,7 @@ public class AutomatorModule : Module
     private void StopLocalAutomationForDeath()
     {
         Svc.Log.Info("Player is dead; suspending local automation while waiting for resurrection or timed Return.");
-        StopLocalAutomation();
+        StopLocalAutomation(preserveNorthHornCarrotForDeath: true);
         TryStopStep(() => SetAiProviderEnabled(false), "release the AI provider while dead");
         DrainMovementProvidersForDeath();
     }
