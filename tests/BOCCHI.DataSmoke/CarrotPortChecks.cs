@@ -69,6 +69,17 @@ public static class CarrotPortChecks
               && !NorthHornCarrotRoute.HasReachedApproach(opening+new Vector3(0,10,0),opening,1)
               && NorthHornCarrotRoute.HasReachedApproach(opening,opening,1),
             "The opening must be physically reached on the right floor; a nearby wall or another floor does not count.");
+        var reportedPad = new Vector3(-954f,157.8f,706f); // map (2.4,35.6)
+        var reportedId = RuntimeNodeId.FromPosition(reportedPad);
+        Check(NorthHornCarrotRoute.TryApproachVia(reportedId,reportedPad,1,out var observedOpening)
+              && observedOpening==opening,
+            "A live/runtime pad at the reported carrot position must use the same entrance even when its ID differs from the authored pad.");
+        Check(NorthHornCarrotRoute.InitialApproachIndex(reportedId,reportedPad,wallStall)==1
+              && NorthHornCarrotRoute.InitialApproachIndex(reportedId,reportedPad,reportedPad)==2,
+            "The outside stall must detour, while a player already beside this carrot must not leave and re-enter.");
+        Check(!NorthHornCarrotRoute.TryApproachVia(123,new Vector3(-954f,100f,706f),1,out _)
+              && !NorthHornCarrotRoute.TryApproachVia(123,new Vector3(-850f,157.8f,706f),1,out _),
+            "The runtime exception must stay on the reported floor and within this small enclosure.");
         var nudge = NorthHornCarrotRoute.LateralNudge(Vector3.Zero, new Vector3(10,0,0));
         Check(MathF.Abs(nudge.Length() - 3f) < 0.001f && MathF.Abs(nudge.X) < 0.001f,
             "A recovery nudge must move sideways rather than farther into the obstacle.");

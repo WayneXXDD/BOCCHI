@@ -251,7 +251,7 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         {
             OnNodeNavigationReset();
             northNavigationNode = nodeId;
-            approachViaIndex = NorthHornCarrotRoute.InitialApproachIndex(nodeId, Player.Position);
+            approachViaIndex = NorthHornCarrotRoute.InitialApproachIndex(nodeId, expectedPosition, Player.Position);
         }
         StuckJumpRecovery.SetCarrotNavigation(true);
         var now = DateTime.UtcNow;
@@ -266,7 +266,7 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
             navigationWaitSince = null;
         }
         var target = destination;
-        if (NorthHornCarrotRoute.TryApproachVia(nodeId, approachViaIndex, out var via))
+        if (NorthHornCarrotRoute.TryApproachVia(nodeId, expectedPosition, approachViaIndex, out var via))
         {
             if (projectedApproachVia == null)
             {

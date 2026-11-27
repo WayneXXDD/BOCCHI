@@ -94,9 +94,17 @@ public static class NorthHornCarrotRoute
 
     public static bool TryApproachVia(uint nodeId, out Vector3 via) => TryApproachVia(nodeId, 0, out via);
 
-    public static bool TryApproachVia(uint nodeId, int index, out Vector3 via)
+    public static bool TryApproachVia(uint nodeId, int index, out Vector3 via) =>
+        TryApproachVia(nodeId, BakedPositions.GetValueOrDefault(nodeId), index, out via);
+
+    public static bool UsesWestWallOpening(uint nodeId, Vector3 position) =>
+        nodeId == RuntimeNodeId.FromPosition(Authored.Single(p => p.Id == 25).Position)
+        || (MathF.Abs(position.Y - 157.8f) <= 4f
+            && Vector2.DistanceSquared(new(position.X, position.Z), new(-954f, 706f)) <= 20f * 20f);
+
+    public static bool TryApproachVia(uint nodeId, Vector3 expectedPosition, int index, out Vector3 via)
     {
-        if (nodeId == RuntimeNodeId.FromPosition(Authored.Single(p => p.Id == 25).Position)
+        if (UsesWestWallOpening(nodeId, expectedPosition)
             && index >= 0 && index < WestWallApproach.Length)
         {
             via = WestWallApproach[index];
@@ -106,9 +114,18 @@ public static class NorthHornCarrotRoute
         return false;
     }
 
-    public static int InitialApproachIndex(uint nodeId, Vector3 player)
+    public static int InitialApproachIndex(uint nodeId, Vector3 player) =>
+        InitialApproachIndex(nodeId, BakedPositions.GetValueOrDefault(nodeId), player);
+
+    public static int InitialApproachIndex(uint nodeId, Vector3 expectedPosition, Vector3 player)
     {
-        if (!TryApproachVia(nodeId, 1, out var opening)) return 0;
+        if (!TryApproachVia(nodeId, expectedPosition, 1, out var opening)) return 0;
+        // Close to the carrot, on its floor and clearly west of the reported
+        // wall stall, the player is already inside. Do not leave and re-enter
+        // for a nearby runtime pad or after a fight inside the enclosure.
+        if (player.X <= -935f && MathF.Abs(player.Y - expectedPosition.Y) <= 4f
+            && Vector3.DistanceSquared(player, expectedPosition) <= 20f * 20f)
+            return WestWallApproach.Length;
         var landing = WestWallApproach[0];
         // Already on the ridge, including the reported wall stall: go to the
         // opening instead of walking back to the wind landing after a resume.
