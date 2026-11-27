@@ -5,21 +5,28 @@ namespace BOCCHI.Modules.Carrots;
 
 // Legacy Ocelot Stop maps only to Path.Stop. SimpleMove can still publish an
 // already completed query on its next Update; hold movement until it is drained.
-public sealed class CarrotNavigationRecovery(Action<Action> nextTick, Action<Exception> reportFailure)
+public sealed class CarrotNavigationRecovery(Action<Action> nextTick, Action<Exception> reportFailure, Func<long>? nowMilliseconds = null)
 {
+    public const long MaxDrainMilliseconds = 3000;
+    private readonly Func<long> clock = nowMilliseconds ?? (() => Environment.TickCount64);
+    private long deadline;
     private VNavmesh? draining;
     private bool restoreMovementAllowed;
 
     public bool IsDraining => draining != null;
+    public bool HasFailed { get; private set; }
+
+    public void ResetFailure() => HasFailed = false;
 
     public void Stop(VNavmesh navigation)
     {
         navigation.Stop();
-        if (draining != null) return;
+        if (HasFailed || draining != null) return;
         if (!navigation.IsSimpleMoveInProgress() && !navigation.IsPathfinding()) return;
 
         restoreMovementAllowed = navigation.IsMovementAllowed();
         draining = navigation;
+        deadline = clock() + MaxDrainMilliseconds;
         try
         {
             navigation.SetMovementAllowed(false);
@@ -41,6 +48,11 @@ public sealed class CarrotNavigationRecovery(Action<Action> nextTick, Action<Exc
             navigation.Stop();
             if (navigation.IsSimpleMoveInProgress() || navigation.IsPathfinding())
             {
+                if (clock() >= deadline)
+                {
+                    Finish(new TimeoutException("vnavmesh did not finish cancelling the carrot route within three seconds."));
+                    return;
+                }
                 nextTick(Drain);
                 return;
             }
@@ -71,6 +83,10 @@ public sealed class CarrotNavigationRecovery(Action<Action> nextTick, Action<Exc
             try { navigation.SetMovementAllowed(restoreMovementAllowed); }
             catch (Exception exception) { failure ??= exception; }
         }
-        if (failure != null) reportFailure(failure);
+        if (failure != null)
+        {
+            HasFailed = true;
+            reportFailure(failure);
+        }
     }
 }

@@ -91,6 +91,18 @@ public static class CarrotLifecycleChecks
             Check(!hunt.IsRunning && !hunt.IsPaused,
                 "South Horn must retain its previous death-stop behavior.");
 
+            // A failed cleanup must stop this hunt; it must not automatically restart after a death.
+            territory = 1346;
+            dead = false;
+            hunt = HeadlessCarrotHunt.CreateRunning();
+            var failedRecovery = (CarrotNavigationRecovery)typeof(CarrotHunt).GetField("navigationRecovery",InstanceFlags)!.GetValue(hunt)!;
+            typeof(CarrotNavigationRecovery).GetProperty("HasFailed",InstanceFlags)!.SetValue(failedRecovery,true);
+            hunt.Update();
+            Check(!hunt.IsRunning && !hunt.IsPaused,"A vnavmesh cleanup failure must stop only the carrot hunt.");
+            hunt.Start();
+            Check(hunt.IsRunning && !failedRecovery.HasFailed,"Manual Start must clear the previous cleanup failure.");
+            hunt.Stop();
+
             var source = System.IO.File.ReadAllText("BOCCHI/Modules/Automator/AutomatorModule.cs");
             var start = source.IndexOf("private void StopLocalAutomationForDeath()",StringComparison.Ordinal);
             var end = source.IndexOf("private void DrainMovementProvidersForDeath()",start,StringComparison.Ordinal);
@@ -110,6 +122,8 @@ public static class CarrotLifecycleChecks
         public static HeadlessCarrotHunt CreateRunning()
         {
             var hunt=(HeadlessCarrotHunt)RuntimeHelpers.GetUninitializedObject(typeof(HeadlessCarrotHunt));
+            typeof(CarrotHunt).GetField("navigationRecovery",InstanceFlags)!.SetValue(
+                hunt,new CarrotNavigationRecovery(work => { },exception => throw exception));
             hunt.running=true;
             hunt.stopwatch=Stopwatch.StartNew();
             hunt.Steps=new List<PathfinderStep> {

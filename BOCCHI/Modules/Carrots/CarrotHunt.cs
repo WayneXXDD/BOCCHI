@@ -59,8 +59,22 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
     private bool resumeAfterDeath;
     private const string DeathPauseReason = "wayne-carrot-death";
 
+    public bool IsNavigationRecoveryRunning => navigationRecovery.IsDraining;
+
+    protected override void OnStarted()
+    {
+        navigationRecovery.ResetFailure();
+    }
+
     public override void Update()
     {
+        if (navigationRecovery.HasFailed && (IsRunning || IsPaused))
+        {
+            resumeAfterDeath = false;
+            Svc.Log.Warning("Carrot Hunt stopped because vnavmesh cancellation failed; check vnavmesh before restarting.");
+            Stop();
+            return;
+        }
         if (ZoneData.IsInNorthHorn())
         {
             if (Svc.Objects.LocalPlayer?.IsDead == true)

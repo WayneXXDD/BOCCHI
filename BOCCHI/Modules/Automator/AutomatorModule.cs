@@ -143,7 +143,7 @@ public class AutomatorModule : Module
                                   && treasure?.IsHuntRunning == true
                                   && !automator.ManagedHunt.IsManaging;
             var carrotsRunning = TryGetModule<CarrotsModule>(out var carrots)
-                                 && carrots?.IsHuntRunning == true;
+                                 && carrots?.OwnsNavigation == true;
             // While the farmer yields to a magic pot it has handed navigation to us.
             var mobFarmerRunning = TryGetModule<MobFarmerModule>(out var mobFarmer)
                                    && mobFarmer?.Farmer.OwnsNavigation == true;
