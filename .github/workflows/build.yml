@@ -71,3 +71,16 @@ jobs:
           if ($LASTEXITCODE -ne 1) { throw 'Cannot inspect staged package.' }
           Git @('-C',$feed,'commit','-m',"Publish BOCCHI $($m.AssemblyVersion)")
           Git @('-C',$feed,'push','origin','HEAD:refs/heads/plugin-repo')
+          $publishedCommit = git.exe -C $feed rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot identify the published package.' }
+          $packageUrl = $m.DownloadLinkInstall
+          $download = Join-Path $env:RUNNER_TEMP 'bocchi-public-download.zip'
+          Invoke-WebRequest -Uri ("${packageUrl}?build=" + $publishedCommit) -OutFile $download -MaximumRetryCount 3 -RetryIntervalSec 5
+          $expectedHash = (Get-FileHash -LiteralPath (Join-Path $folder 'latest.zip') -Algorithm SHA256).Hash
+          if ((Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -cne $expectedHash) { throw 'Public package differs from the verified build.' }
+          $catalogUrl = "https://raw.githubusercontent.com/WayneXXDD/BOCCHI/plugin-repo/build-manifest.json?build=$publishedCommit"
+          $catalogText = (Invoke-WebRequest -Uri $catalogUrl -MaximumRetryCount 3 -RetryIntervalSec 5).Content
+          if ($catalogText -is [byte[]]) { $catalogText = [Text.Encoding]::UTF8.GetString($catalogText) }
+          $catalog = @($catalogText | ConvertFrom-Json)
+          if ($catalog.Count -ne 1 -or $catalog[0].InternalName -cne 'BOCCHI' -or $catalog[0].AssemblyVersion -cne $m.AssemblyVersion) { throw 'Public plugin catalog differs from the verified build.' }
+          Write-Host "Verified public BOCCHI $($m.AssemblyVersion); SHA256 $expectedHash; feed $publishedCommit"

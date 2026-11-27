@@ -633,6 +633,15 @@ public abstract class Hunter
         return true;
     }
 
+    // Allows an opt-in hunter to keep the same unfinished nodes when a combat
+    // pause becomes a death pause. No other hunter changes its pause behavior.
+    protected bool TryChangePauseReason(string from, string to)
+    {
+        if (!IsPaused || PauseReason != from) return false;
+        PauseReason = to;
+        return true;
+    }
+
     public bool Resume()
     {
         if (!IsPaused || running)

@@ -6,6 +6,7 @@ using BOCCHI.Data;
 using BOCCHI.Enums;
 using BOCCHI.ItemHelpers;
 using BOCCHI.Pathfinding;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using ECommons.Automation.NeoTaskManager;
@@ -51,13 +52,20 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
     private bool northMountPrepared;
     private DateTime? navigationWaitSince;
     private uint? northNavigationNode;
-    private bool approachViaReached;
+    private int approachViaIndex;
+    private Vector3? projectedApproachVia;
     private bool recoveredWrongFloor;
     private DateTime nextNorthRequest;
     private DateTime nudgeUntil;
     private int shortPathRequests;
     private bool resumeAfterDeath;
     private const string DeathPauseReason = "wayne-carrot-death";
+    private const string CombatPauseReason = "wayne-carrot-self-defense";
+    private AiType? defenseAi;
+    private bool defenseRotationStarted;
+    private long nextDefenseTick;
+
+    public bool IsCombatDefenseRunning => IsPaused && PauseReason == CombatPauseReason;
 
     public bool IsNavigationRecoveryRunning => navigationRecovery.IsDraining;
 
@@ -71,6 +79,7 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         if (navigationRecovery.HasFailed && (IsRunning || IsPaused))
         {
             resumeAfterDeath = false;
+            ReleaseCombatDefense();
             Svc.Log.Warning("Carrot Hunt stopped because vnavmesh cancellation failed; check vnavmesh before restarting.");
             Stop();
             return;
@@ -86,6 +95,7 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
             if (IsRunning && (Plugin.Chain.IsRunning || (stepIndex < Steps.Count && CurrentStep.Type != PathfinderStepType.WalkToNode)))
                 northWatch.RestartProgress();
         }
+        if (HandleCombatDefense()) return;
         StuckJumpRecovery.SetCarrotNavigation(IsRunning && ZoneData.IsInNorthHorn());
         base.Update();
     }
@@ -94,6 +104,12 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
     public bool PauseForDeath()
     {
         if (!ZoneData.IsInNorthHorn()) return false;
+        if (TryChangePauseReason(CombatPauseReason, DeathPauseReason))
+        {
+            ReleaseCombatDefense();
+            resumeAfterDeath = true;
+            return true;
+        }
         if (IsPaused && PauseReason == DeathPauseReason)
         {
             resumeAfterDeath = true;
@@ -121,8 +137,84 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         Resume(); // Replan only unfinished pads from the actual resurrection/Return position.
     }
 
+    private bool HandleCombatDefense()
+    {
+        if (!ZoneData.IsInNorthHorn())
+        {
+            ReleaseCombatDefense();
+            return false;
+        }
+        var inCombat = Svc.Condition[ConditionFlag.InCombat];
+        if (IsRunning && inCombat)
+        {
+            // Pause aborts only this hunt's travel/interaction chains and
+            // retains unfinished pads. Navigation stays owned by CarrotsModule.
+            if (!Pause(CombatPauseReason)) return false;
+        }
+        if (!IsCombatDefenseRunning)
+        {
+            ReleaseCombatDefense();
+            return false;
+        }
+        if (inCombat)
+        {
+            if (!navigationRecovery.IsDraining) UpdateCombatDefense();
+            return true;
+        }
+        ReleaseCombatDefense();
+        if (navigationRecovery.IsDraining) return true;
+        Resume(); // Replan unfinished pads from where combat actually ended.
+        return false;
+    }
+
+    protected virtual void UpdateCombatDefense()
+    {
+        var now = Environment.TickCount64;
+        if (now < nextDefenseTick) return;
+        nextDefenseTick = now + 500;
+        var player = Svc.Objects.LocalPlayer;
+        if (player == null || player.IsDead) return;
+        var attacker = CarrotCombatTargets.FindAttacker(
+            player.GameObjectId, player.Position, TargetHelper.Enemies, Svc.Targets.Target?.GameObjectId);
+        if (attacker == null) return;
+        Svc.Targets.Target = attacker;
+        Actions.TryUnmount();
+        if (defenseAi == null && m.TryGetModule<AutomatorModule>(out var automator)
+            && automator?.Config.ShouldToggleAiProvider == true)
+        {
+            var provider = automator.Config.AiProvider;
+            var internalName = provider == AiType.BMR ? "BossModReborn" : "BossMod";
+            if (Svc.PluginInterface.InstalledPlugins.Any(plugin => plugin.IsLoaded && plugin.InternalName == internalName))
+            {
+                provider.On();
+                defenseAi = provider;
+            }
+        }
+        if (PromeRotationController.IsLoaded && !PromeRotationController.IsRunning())
+        {
+            PromeRotationController.StartWithoutAutoPull();
+            defenseRotationStarted = true;
+        }
+    }
+
+    public virtual void ReleaseCombatDefense()
+    {
+        nextDefenseTick = 0;
+        if (defenseRotationStarted)
+        {
+            defenseRotationStarted = false;
+            PromeRotationController.Stop();
+        }
+        if (defenseAi is { } provider)
+        {
+            defenseAi = null;
+            provider.Off();
+        }
+    }
+
     protected override void OnNodeNavigationReset()
     {
+        ReleaseCombatDefense();
         if (ZoneData.IsInNorthHorn() || northNavigationNode != null)
         {
             try
@@ -142,7 +234,8 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         northMountPrepared = false;
         navigationWaitSince = null;
         northNavigationNode = null;
-        approachViaReached = false;
+        approachViaIndex = 0;
+        projectedApproachVia = null;
         recoveredWrongFloor = false;
         shortPathRequests = 0;
         nextNorthRequest = DateTime.MinValue;
@@ -158,6 +251,7 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         {
             OnNodeNavigationReset();
             northNavigationNode = nodeId;
+            approachViaIndex = NorthHornCarrotRoute.InitialApproachIndex(nodeId, Player.Position);
         }
         StuckJumpRecovery.SetCarrotNavigation(true);
         var now = DateTime.UtcNow;
@@ -172,18 +266,32 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
             navigationWaitSince = null;
         }
         var target = destination;
-        if (!approachViaReached && NorthHornCarrotRoute.TryApproachVia(nodeId, out var via))
+        if (NorthHornCarrotRoute.TryApproachVia(nodeId, approachViaIndex, out var via))
         {
-            if (Vector2.Distance(new(Player.Position.X, Player.Position.Z), new(via.X, via.Z)) <= 3f &&
-                MathF.Abs(Player.Position.Y - via.Y) <= 4f)
+            if (projectedApproachVia == null)
             {
-                approachViaReached = true;
+                // A rounded map coordinate supplies X/Z, not the height of the
+                // doorway. Resolve its local floor without snapping far away.
+                var floor = vnav.FindPointOnFloor(via + new Vector3(0, 8f, 0), false, 1.5f);
+                projectedApproachVia = floor.HasValue
+                    && Vector2.Distance(new(floor.Value.X, floor.Value.Z), new(via.X, via.Z)) <= 1.5f
+                    && MathF.Abs(floor.Value.Y - via.Y) <= 4f ? floor.Value : via;
+            }
+            target = projectedApproachVia.Value;
+            if (NorthHornCarrotRoute.HasReachedApproach(Player.Position, target, approachViaIndex))
+            {
+                approachViaIndex++;
+                projectedApproachVia = null;
+                pendingNudge = null;
+                nudgeUntil = DateTime.MinValue;
                 northWatch.Reset();
                 StopNorthMovement();
                 shortPathRequests = 0;
                 nextNorthRequest = DateTime.MinValue;
+                // Drain the previous path before requesting the next leg. Do
+                // not submit the carrot destination in the checkpoint frame.
+                return false;
             }
-            else target = via;
         }
 
         if (states.GetState() == State.InCombat || Svc.Objects.LocalPlayer?.IsCasting == true)
@@ -200,7 +308,7 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
             return false;
         }
         if (now < nudgeUntil) return false;
-        var watchKey = (long)nodeId + (target == destination ? 0L : 1L << 32);
+        var watchKey = (long)nodeId + (target == destination ? 0L : (long)(approachViaIndex + 1) << 32);
         var recovery = northWatch.Tick(watchKey, Vector3.Distance(Player.Position, target), now);
         if (recovery == CarrotWalkStuckWatch.Action.GiveUp)
         {

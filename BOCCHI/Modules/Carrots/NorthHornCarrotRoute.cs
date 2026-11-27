@@ -82,16 +82,43 @@ public static class NorthHornCarrotRoute
         return result;
     }
 
-    public static bool TryApproachVia(uint nodeId, out Vector3 via)
+    // North Horn main map 1135 (o6b2/01): SizeFactor=100 and zero offsets.
+    // Dalamud MapUtil: map = 0.02 * world + 21.48.
+    // The user-confirmed opening at map (3.5, 34.9) is world (-899, 671).
+    // Keep the original wind landing, then require the wall opening before pad 25.
+    private static readonly Vector3[] WestWallApproach =
+    [
+        new(-904f, 157.8f, 636f),
+        new(-899f, 157.8f, 671f),
+    ];
+
+    public static bool TryApproachVia(uint nodeId, out Vector3 via) => TryApproachVia(nodeId, 0, out via);
+
+    public static bool TryApproachVia(uint nodeId, int index, out Vector3 via)
     {
-        if (nodeId == RuntimeNodeId.FromPosition(Authored.Single(p => p.Id == 25).Position))
+        if (nodeId == RuntimeNodeId.FromPosition(Authored.Single(p => p.Id == 25).Position)
+            && index >= 0 && index < WestWallApproach.Length)
         {
-            via = new Vector3(-904f, 157.8f, 636f);
+            via = WestWallApproach[index];
             return true;
         }
         via = default;
         return false;
     }
+
+    public static int InitialApproachIndex(uint nodeId, Vector3 player)
+    {
+        if (!TryApproachVia(nodeId, 1, out var opening)) return 0;
+        var landing = WestWallApproach[0];
+        // Already on the ridge, including the reported wall stall: go to the
+        // opening instead of walking back to the wind landing after a resume.
+        return MathF.Abs(player.Y - opening.Y) <= 4f
+            && Vector3.DistanceSquared(player, opening) <= Vector3.DistanceSquared(player, landing) ? 1 : 0;
+    }
+
+    public static bool HasReachedApproach(Vector3 player, Vector3 waypoint, int index) =>
+        Vector2.Distance(new(player.X, player.Z), new(waypoint.X, waypoint.Z)) <= (index == 0 ? 3f : 1.5f)
+        && MathF.Abs(player.Y - waypoint.Y) <= 4f;
 
     public static Vector3 LateralNudge(Vector3 from, Vector3 to)
     {

@@ -42,7 +42,7 @@ public class CarrotsModule(Plugin plugin, Config config) : Module(plugin, config
 
     public bool IsHuntPaused => hunter?.IsPaused == true;
 
-    public bool OwnsNavigation => IsHuntRunning || hunter?.IsNavigationRecoveryRunning == true;
+    public bool OwnsNavigation => IsHuntRunning || hunter?.IsCombatDefenseRunning == true || hunter?.IsNavigationRecoveryRunning == true;
 
     public bool PauseHunt(string reason)
     {
@@ -102,6 +102,7 @@ public class CarrotsModule(Plugin plugin, Config config) : Module(plugin, config
 
     public void StopHunt()
     {
+        hunter?.ReleaseCombatDefense();
         hunter?.Stop();
     }
 

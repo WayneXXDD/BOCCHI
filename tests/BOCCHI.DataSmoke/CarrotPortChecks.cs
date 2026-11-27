@@ -49,6 +49,26 @@ public static class CarrotPortChecks
         Check(NorthHornCarrotRoute.TryApproachVia(
                   RuntimeNodeId.FromPosition(new Vector3(-956.1f,157.8f,720.2f)), out var via) &&
               via == new Vector3(-904f,157.8f,636f), "The west-ridge wind pad needs the authored safe approach.");
+        var wallNode = RuntimeNodeId.FromPosition(new Vector3(-956.1f,157.8f,720.2f));
+        Check(NorthHornCarrotRoute.TryApproachVia(wallNode,1,out var opening)
+              && MathF.Abs(0.02f * opening.X + 21.48f - 3.5f) < 0.0001f
+              && MathF.Abs(0.02f * opening.Z + 21.48f - 34.9f) < 0.0001f,
+            "The required wall opening must convert back to the user-confirmed map (3.5,34.9).");
+        Check(!NorthHornCarrotRoute.TryApproachVia(wallNode,2,out _)
+              && !NorthHornCarrotRoute.TryApproachVia(wallNode,-1,out _),
+            "The wall approach must finish after exactly the wind landing and opening.");
+        Check(points.Keys.Where(id=>id!=wallNode).All(id=>!NorthHornCarrotRoute.TryApproachVia(id,1,out _)),
+            "Other North Horn carrots must not inherit this wall detour.");
+        var wallStall = new Vector3(-929f,160f,721f); // map (2.9,35.9)
+        Check(NorthHornCarrotRoute.InitialApproachIndex(wallNode,wallStall)==1,
+            "A player already stuck on the ridge must approach the opening without walking back to the wind landing.");
+        Check(NorthHornCarrotRoute.InitialApproachIndex(wallNode,opening-new Vector3(0,30f,0))==0,
+            "A player on a lower floor must not skip the original wind approach.");
+        Check(!NorthHornCarrotRoute.HasReachedApproach(wallStall,opening,1)
+              && !NorthHornCarrotRoute.HasReachedApproach(opening+new Vector3(2,0,0),opening,1)
+              && !NorthHornCarrotRoute.HasReachedApproach(opening+new Vector3(0,10,0),opening,1)
+              && NorthHornCarrotRoute.HasReachedApproach(opening,opening,1),
+            "The opening must be physically reached on the right floor; a nearby wall or another floor does not count.");
         var nudge = NorthHornCarrotRoute.LateralNudge(Vector3.Zero, new Vector3(10,0,0));
         Check(MathF.Abs(nudge.Length() - 3f) < 0.001f && MathF.Abs(nudge.X) < 0.001f,
             "A recovery nudge must move sideways rather than farther into the obstacle.");
