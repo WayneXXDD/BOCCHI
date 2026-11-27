@@ -1,0 +1,73 @@
+name: Build and publish BOCCHI
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['BOCCHI/**', 'Data/**', 'Translations/**', 'assets/**', 'tests/**', 'CHANGELOG.md', 'README.md', 'LICENSE.md', '.github/workflows/build.yml', '.github/scripts/**']
+permissions:
+  contents: write
+concurrency:
+  group: bocchi-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build with Global Dalamud API 15 and run smoke checks
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $dir = Join-Path $env:RUNNER_TEMP 'dalamud'
+          $zip = Join-Path $env:RUNNER_TEMP 'dalamud.zip'
+          Invoke-WebRequest 'https://goatcorp.github.io/dalamud-distrib/latest.zip' -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          if ([Reflection.AssemblyName]::GetAssemblyName((Join-Path $dir 'Dalamud.dll')).Version.Major -ne 15) { throw 'Expected Global Dalamud API 15.' }
+          dotnet restore BOCCHI/BOCCHI.csproj "-p:DalamudLibPath=$dir/" -p:NuGetAudit=false
+          dotnet restore tests/BOCCHI.DataSmoke/BOCCHI.DataSmoke.csproj "-p:DalamudLibPath=$dir/" "-p:DalamudRuntimePath=$dir/" -p:NuGetAudit=false
+          dotnet build BOCCHI/BOCCHI.csproj -c Release_CN --no-restore "-p:DalamudLibPath=$dir/" -p:NuGetAudit=false
+          dotnet build tests/BOCCHI.DataSmoke/BOCCHI.DataSmoke.csproj -c Debug --no-restore "-p:DalamudLibPath=$dir/" "-p:DalamudRuntimePath=$dir/" -p:NuGetAudit=false
+          dotnet run --project tests/BOCCHI.DataSmoke/BOCCHI.DataSmoke.csproj -c Debug --no-build
+      - name: Package and publish to plugin-repo
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Git([string[]]$Arguments) {
+            & git.exe @Arguments
+            if ($LASTEXITCODE -ne 0) { throw "Git failed: $($Arguments[0])" }
+          }
+          $feed = Join-Path $env:RUNNER_TEMP 'bocchi-feed'
+          $remote = git.exe ls-remote --heads origin refs/heads/plugin-repo
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot read distribution branch.' }
+          if ($remote) {
+            Git @('fetch','--depth=1','origin','refs/heads/plugin-repo')
+            Git @('worktree','add','--detach',$feed,'FETCH_HEAD')
+          } else {
+            Git @('worktree','add','--detach',$feed,'HEAD')
+            Git @('-C',$feed,'switch','--orphan','plugin-repo')
+          }
+          $m = Get-Content -Raw BOCCHI/BOCCHI.json | ConvertFrom-Json
+          $previous = Join-Path $feed 'build-manifest.json'
+          if (Test-Path -LiteralPath $previous) {
+            $old = @(Get-Content -Raw $previous | ConvertFrom-Json)[0]
+            if ([version]$old.AssemblyVersion -gt [version]$m.AssemblyVersion) { throw 'Refusing a downgrade.' }
+          }
+          $folder = Join-Path $feed 'plugins/BOCCHI'
+          New-Item -ItemType Directory -Force $folder | Out-Null
+          & ./.github/scripts/New-PluginPackage.ps1 -OutputZip (Join-Path $folder 'latest.zip')
+          Copy-Item -LiteralPath BOCCHI/BOCCHI.json -Destination (Join-Path $folder 'BOCCHI.json') -Force
+          Copy-Item -LiteralPath assets/icon.png -Destination (Join-Path $folder 'icon.png') -Force
+          [IO.File]::WriteAllText($previous, (ConvertTo-Json -InputObject @($m) -Depth 30) + [Environment]::NewLine)
+          Git @('-C',$feed,'config','user.name','github-actions[bot]')
+          Git @('-C',$feed,'config','user.email','41898282+github-actions[bot]@users.noreply.github.com')
+          Git @('-C',$feed,'add','--','build-manifest.json','plugins/BOCCHI')
+          git.exe -C $feed diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) { Write-Host 'Already current.'; exit 0 }
+          if ($LASTEXITCODE -ne 1) { throw 'Cannot inspect staged package.' }
+          Git @('-C',$feed,'commit','-m',"Publish BOCCHI $($m.AssemblyVersion)")
+          Git @('-C',$feed,'push','origin','HEAD:refs/heads/plugin-repo')

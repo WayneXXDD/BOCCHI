@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Dalamud.CN.NET.Sdk/15.0.0">
     <PropertyGroup>
-        <Version>3.6.3</Version>
-        <Authors>KanoNoUta;岚玉棠</Authors>
+        <Version>3.6.3.1</Version>
+        <Authors>KanoNoUta;岚玉棠;WayneXXDD</Authors>
         <Description>A helper for Occult Crescent.</Description>
-        <PackageProjectUrl>https://github.com/KanoNoUta/BOCCHI</PackageProjectUrl>
-        <RepositoryUrl>https://github.com/KanoNoUta/BOCCHI</RepositoryUrl>
+        <PackageProjectUrl>https://github.com/WayneXXDD/BOCCHI</PackageProjectUrl>
+        <RepositoryUrl>https://github.com/WayneXXDD/BOCCHI</RepositoryUrl>
         <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
         <IsPackable>false</IsPackable>
         <NoWarn>$(NoWarn);4014</NoWarn>

@@ -1,4 +1,4 @@
-﻿using Dalamud.Game.Text;
+using Dalamud.Game.Text;
 using Dalamud.Game.Text.SeStringHandling;
 using ECommons.DalamudServices;
 using System;
@@ -70,7 +70,7 @@ public class ExpTracker
             ClientLanguage.French => @"Vous gagnez (\d+) points d'expérience de soutien en .+? fantôme",
             ClientLanguage.German => @"Du erhältst (\d+) Phantomroutine als Phantom",
             ClientLanguage.Japanese => @".+?」に(\d+)ポイントのサポート経験値を得た。",
-            ClientLanguage.ChineseSimplified => @"获得了(\d[\d,]*)(?:\(\+\d+%\))?点辅助经验值。",
+            (ClientLanguage)4 => @"获得了(\d[\d,]*)(?:\(\+\d+%\))?点辅助经验值。",
             _ => @"You gain (\d+) Phantom .+? experience points\.",
         };
     }

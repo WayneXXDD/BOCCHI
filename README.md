@@ -1,3 +1,25 @@
+# BOCCHI · Wayne 胡蘿蔔尋路修正版
+
+本 fork 以 KanoNoUta 3.6.3 為底，只將北島胡蘿蔔巡路與防卡處理接回現有架構。原介面與設定類別保持相容，命令仍為 `/bocchi`。
+
+## 3.6.3.1
+
+- 北島依中部 → 西部 → 西北 → 東北巡查，內建原版 4.3.0.0 的 25 個基礎點位，仍接受額外觀測點。
+- 卡住後側移、重尋路；必要時經營地／水晶重試，最後跳過走不到的點。
+- 北島胡蘿蔔行走使用 vnavmesh 原始完整路線，避開舊折線避怪改寫；這個模式不保證繞開普通怪。
+- 同處最多五次脫困跳躍，失敗暫停該段導航；死亡後重排剩餘點位。
+- 首次載入將設定與胡蘿蔔點位快取備份至 `pluginConfigs/BOCCHI/backups/wayne-carrot-3.6.3.1/`，不重設開關、介面或其他模式。
+
+從原版切換時，解除安裝舊插件並保留設定，再從自己的 DalamudPlugins 庫安裝本版。兩版的 InternalName 都是 BOCCHI，請選擇你自己倉庫的來源。
+
+本版使用國際服 Dalamud API 15 做編譯驗證。首次遊戲內測試請觀察原本卡點；沒有保證所有地形都可由 vnavmesh 通過。
+
+## Attribution
+
+Base: [KanoNoUta/BOCCHI](https://github.com/KanoNoUta/BOCCHI), 3.6.3. Carrot region order, locations, special approach, stuck-watch policy and jump budget adapted from [OhKannaDuh/BOCCHI 4.3.0.0](https://github.com/OhKannaDuh/BOCCHI/tree/4.3.0.0). All original notices and the AGPL-3.0-or-later license remain applicable. The original maintainer documentation follows.
+
+---
+
 <p align="center">
   <img src="assets/icon.png" width="128" alt="BOCCHI">
 </p>

@@ -68,6 +68,14 @@ public static class AggroAvoidanceNavigation
         configProvider = provider ?? throw new ArgumentNullException(nameof(provider));
     }
 
+    // Carrot Hunt can use vnavmesh's full route while retaining the shared stuck-jump watcher.
+    public static bool PathfindAndMoveToUnmodified(VNavmesh vnav, Vector3 destination, bool fly)
+    {
+        lastVnav = vnav;
+        Stop();
+        return vnav.PathfindAndMoveTo(destination, fly);
+    }
+
     public static bool PathfindAndMoveTo(VNavmesh vnav, Vector3 destination, bool fly)
     {
         lastVnav = vnav;
@@ -683,3 +691,4 @@ public static class AggroAvoidanceNavigation
         return true;
     }
 }
+

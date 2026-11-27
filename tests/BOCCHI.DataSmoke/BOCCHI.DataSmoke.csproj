@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\BOCCHI\BOCCHI.csproj" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(DalamudRuntimePath)\Newtonsoft.Json.dll" />
   </ItemGroup>
   <ItemGroup Condition="Exists('$(DalamudRuntimePath)\Dalamud.dll')">
     <!-- The plugin SDK intentionally marks host assemblies CopyLocal=false.

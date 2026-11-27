@@ -1,4 +1,4 @@
-﻿using BOCCHI;
+using BOCCHI;
 using BOCCHI.Chains;
 using BOCCHI.Commands;
 using BOCCHI.Data;
@@ -3364,4 +3364,5 @@ Assert(SelfDefensePolicy.ShouldDefend(noActivity: true, isWaitActivity: false, p
        && !SelfDefensePolicy.ShouldDefend(noActivity: true, isWaitActivity: false, potFarmRunning: true),
     "An attacked player fights back while idle or waiting at a pot or the tower pad, but not inside a FATE, CE or coffer farm.");
 
+CarrotPortChecks.Run();
 Console.WriteLine("BOCCHI 7.55 North Horn data, lifecycle, config, translation, routing, precompute, and vnavmesh availability smoke tests passed.");

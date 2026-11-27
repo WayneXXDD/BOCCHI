@@ -249,6 +249,11 @@ public abstract class Hunter
     {
     }
 
+    // Opt-in hooks preserve the existing handlers for every other hunt.
+    protected virtual bool? HandleNodeTravel(uint nodeId, Vector3 expectedPosition, Vector3 destination) => null;
+    protected virtual void OnNodeNavigationReset() { }
+    protected virtual bool OnTransitFailure(string reason) => false;
+
     protected virtual bool ShouldStopEarly()
     {
         return false;
@@ -318,7 +323,7 @@ public abstract class Hunter
         return false;
     }
 
-    public void Update()
+    public virtual void Update()
     {
         if (!running || Plugin.Chain.IsRunning)
         {
@@ -729,6 +734,11 @@ public abstract class Hunter
             return false;
         }
 
+        if (HandleNodeTravel(nodeId, expectedPosition, destination) is { } handled)
+        {
+            return handled;
+        }
+
         // vnavmesh's cancelable Pathfind query returns a Task<List<Vector3>>.
         // Under the CN Dalamud the IPC layer serializes the return value, and a
         // Task result trips a Newtonsoft self-referencing-loop exception, which
@@ -930,7 +940,7 @@ public abstract class Hunter
         return true;
     }
 
-    private bool TryInsertForcedRecovery(uint nodeId, Vector3 destination)
+    protected bool TryInsertForcedRecovery(uint nodeId, Vector3 destination)
     {
         if (!ZoneData.IsInNorthHorn() || !ShouldUseForcedRecovery(nodeId))
         {
@@ -970,7 +980,7 @@ public abstract class Hunter
         return true;
     }
 
-    private bool SkipCurrentNode(string reason)
+    protected bool SkipCurrentNode(string reason)
     {
         var nodeId = CurrentStep.NodeId;
         Svc.Log.Warning($"Skipping hunt node {nodeId}: {reason}.");
@@ -1069,6 +1079,7 @@ public abstract class Hunter
     {
         ResetNodePathState();
         ResetInteractionState();
+        OnNodeNavigationReset();
     }
 
     private void ResetNodePathState(bool keepCurrentNode = false)
@@ -1330,6 +1341,11 @@ public abstract class Hunter
 
     private bool FailTransit(string reason)
     {
+        if (OnTransitFailure(reason))
+        {
+            ResetTransitNavigation();
+            return true;
+        }
         Svc.Log.Error($"Stopping hunt route: {reason}.");
         Stop();
         return false;

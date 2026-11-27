@@ -1,4 +1,4 @@
-﻿using BOCCHI.Data;
+using BOCCHI.Data;
 using BOCCHI.Pathfinding;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,10 +11,22 @@ public class Pathfinder : BasePathfinder
     public Pathfinder(
         IReadOnlyDictionary<uint, Vector3> nodePositions,
         float returnCost = 300f,
-        float teleportCost = 50f)
+        float teleportCost = 50f,
+        bool northHorn = false)
         : base(nodePositions, returnCost, teleportCost)
     {
+        useNorthHornRoute = northHorn;
         LoadFile("precomputed_carrot_hunt_data.json");
+    }
+
+    private readonly bool useNorthHornRoute;
+
+    protected override IReadOnlyList<uint>? GetExplicitNodeOrder(Vector3 start, List<uint> nodes)
+    {
+        if (!useNorthHornRoute) return null;
+        var positions = nodes.Where(id => TryGetNodePosition(id, out _))
+            .ToDictionary(id => id, id => { TryGetNodePosition(id, out var p); return p; });
+        return NorthHornCarrotRoute.Order(start, nodes, positions);
     }
 
     protected override uint GetStartingNode(Vector3 start, List<uint> nodes)

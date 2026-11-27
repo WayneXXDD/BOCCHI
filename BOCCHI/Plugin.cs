@@ -1,4 +1,4 @@
-﻿using BOCCHI.Chains;
+using BOCCHI.Chains;
 using BOCCHI.Data;
 using BOCCHI.Modules.Automator;
 using BOCCHI.Pathfinding;
@@ -35,6 +35,13 @@ public sealed class Plugin : OcelotPlugin
     public Plugin(IDalamudPluginInterface plugin)
         : base(plugin, Module.DalamudReflector)
     {
+        var configRoot = plugin.ConfigDirectory.Parent?.FullName;
+        if (configRoot != null)
+        {
+            // Keep the BOCCHI assembly/config identity and back up the original before any migration.
+            BOCCHI.Modules.Carrots.CarrotUpgradeBackup.Ensure(
+                System.IO.Path.Combine(configRoot, "BOCCHI.json"), plugin.ConfigDirectory.FullName);
+        }
         Config = plugin.GetPluginConfig() as Config ?? new Config();
         if (Config.Migrate())
         {
@@ -72,7 +79,7 @@ public sealed class Plugin : OcelotPlugin
             ClientLanguage.French => "fr",
             ClientLanguage.German => "de",
             ClientLanguage.Japanese => "jp",
-            ClientLanguage.ChineseSimplified => "zh",
+            (ClientLanguage)4 => "zh",
             _ => "en",
         };
 

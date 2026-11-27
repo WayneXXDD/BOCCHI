@@ -1,3 +1,11 @@
+# Wayne fork release target
+
+- The user authorized this fork and publishes through WayneXXDD/BOCCHI and WayneXXDD/DalamudPlugins. Do not push to KanoNoUta repositories or use the original maintainer's machine paths below.
+- Keep BOCCHI's assembly, internal name, namespaces and configuration model compatible with the user's 3.6.3 settings.
+- Changes to navigation behavior must remain scoped to North Horn Carrot Hunt; shared Hunter hooks retain existing defaults for other modes.
+- For this Global user, pass the Global Dalamud API 15 host directory using DalamudLibPath and DalamudRuntimePath. Keep Release_CN as the inherited configuration and the required bin/Release_CN output layout.
+- The GitHub workflow publishes a verified complete Release_CN package to this fork's plugin-repo branch. Update the user's hub only after that package passes build, smoke and identity checks.
+
 # Local Test Conventions
 
 - The local BOCCHI test DLL must be built to `BOCCHI/bin/Release_CN/BOCCHI.dll`.

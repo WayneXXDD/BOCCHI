@@ -24,6 +24,16 @@ public static class StuckJumpRecovery
     private const long JumpIntervalMs = 650;
     private const long PostJumpCooldownMs = 6000;
 
+    private static readonly BOCCHI.Modules.Carrots.CarrotJumpBudget carrotBudget = new();
+    private static bool carrotNavigation;
+    public static void SetCarrotNavigation(bool active)
+    {
+        if (carrotNavigation == active) return;
+        carrotNavigation = active;
+        carrotBudget.Reset();
+        Reset();
+    }
+
     private static Vector3? lastPosition;
     private static long lastMoveAt;
     private static int jumpsRemaining;
@@ -69,7 +79,7 @@ public static class StuckJumpRecovery
         {
             if (now >= nextJumpAt)
             {
-                TryJump();
+                TryJump(vnav);
                 jumpsRemaining--;
                 nextJumpAt = now + JumpIntervalMs;
             }
@@ -123,15 +133,25 @@ public static class StuckJumpRecovery
         Svc.Log.Warning(
             $"Navigation made no progress for {(now - lastMoveAt) / 1000d:F1}s; " +
             $"jumping {JumpCount} times to unstick the route.");
-        TryJump();
+        TryJump(vnav);
         jumpsRemaining--;
         nextJumpAt = now + JumpIntervalMs;
     }
 
-    private static unsafe void TryJump()
+    private static unsafe void TryJump(VNavmesh vnav)
     {
         try
         {
+            if (carrotNavigation && Svc.Objects.LocalPlayer is { } player)
+            {
+                var decision = carrotBudget.Next(player.Position, Environment.TickCount64);
+                if (decision == BOCCHI.Modules.Carrots.CarrotJumpBudget.Decision.Stop)
+                {
+                    vnav.Stop();
+                    Svc.Log.Warning("Carrot hunt: five jumps at the same obstruction failed; stopping this walking segment.");
+                }
+                if (decision != BOCCHI.Modules.Carrots.CarrotJumpBudget.Decision.Jump) return;
+            }
             if (ActionManager.Instance()->GetActionStatus(ActionType.GeneralAction, 2) == 0)
             {
                 ActionManager.Instance()->UseAction(ActionType.GeneralAction, 2);

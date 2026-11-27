@@ -1,4 +1,6 @@
-﻿using BOCCHI.ActionHelpers;
+using BOCCHI.ActionHelpers;
+using BOCCHI.Modules.Automator;
+using BOCCHI.Modules.StateManager;
 using BOCCHI.Data;
 using BOCCHI.Enums;
 using BOCCHI.ItemHelpers;
@@ -38,6 +40,150 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
 
     private bool missingNorthHornNodeWarningShown;
 
+
+    private readonly CarrotWalkStuckWatch northWatch = new(new(
+        TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(18), 2));
+    private uint? northNavigationNode;
+    private bool approachViaReached;
+    private bool recoveredWrongFloor;
+    private DateTime nextNorthRequest;
+    private DateTime nudgeUntil;
+    private int shortPathRequests;
+    private bool resumeAfterDeath;
+    private const string DeathPauseReason = "wayne-carrot-death";
+
+    public override void Update()
+    {
+        if (ZoneData.IsInNorthHorn())
+        {
+            if (Svc.Objects.LocalPlayer?.IsDead == true)
+            {
+                if (IsRunning && Pause(DeathPauseReason)) resumeAfterDeath = true;
+                return;
+            }
+            if (resumeAfterDeath)
+            {
+                if (!IsPaused || PauseReason != DeathPauseReason) resumeAfterDeath = false;
+                else if (Svc.Objects.LocalPlayer != null &&
+                         !Svc.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] &&
+                         !Svc.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51])
+                {
+                    resumeAfterDeath = false;
+                    Resume(); // A fresh route over the remaining pads, starting at the actual respawn position.
+                }
+            }
+            if (IsRunning && (Plugin.Chain.IsRunning || (stepIndex < Steps.Count && CurrentStep.Type != PathfinderStepType.WalkToNode)))
+                northWatch.RestartProgress();
+        }
+        StuckJumpRecovery.SetCarrotNavigation(IsRunning && ZoneData.IsInNorthHorn());
+        base.Update();
+    }
+
+    protected override void OnNodeNavigationReset()
+    {
+        northNavigationNode = null;
+        approachViaReached = false;
+        recoveredWrongFloor = false;
+        shortPathRequests = 0;
+        nextNorthRequest = DateTime.MinValue;
+        nudgeUntil = DateTime.MinValue;
+        northWatch.Reset();
+        StuckJumpRecovery.SetCarrotNavigation(false);
+    }
+
+    protected override bool? HandleNodeTravel(uint nodeId, Vector3 expectedPosition, Vector3 destination)
+    {
+        if (!ZoneData.IsInNorthHorn()) return null;
+        if (northNavigationNode != nodeId)
+        {
+            OnNodeNavigationReset();
+            northNavigationNode = nodeId;
+        }
+        StuckJumpRecovery.SetCarrotNavigation(true);
+        var now = DateTime.UtcNow;
+        var target = destination;
+        if (!approachViaReached && NorthHornCarrotRoute.TryApproachVia(nodeId, out var via))
+        {
+            if (Vector2.Distance(new(Player.Position.X, Player.Position.Z), new(via.X, via.Z)) <= 3f &&
+                MathF.Abs(Player.Position.Y - via.Y) <= 4f)
+            {
+                approachViaReached = true;
+                northWatch.Reset();
+                StopNorthMovement();
+                shortPathRequests = 0;
+                nextNorthRequest = DateTime.MinValue;
+            }
+            else target = via;
+        }
+
+        if (states.GetState() == State.InCombat || Svc.Objects.LocalPlayer?.IsCasting == true)
+        {
+            northWatch.RestartProgress(now);
+            return false;
+        }
+        if (now < nudgeUntil) return false;
+        var watchKey = (long)nodeId + (target == destination ? 0L : 1L << 32);
+        var recovery = northWatch.Tick(watchKey, Vector3.Distance(Player.Position, target), now);
+        if (recovery == CarrotWalkStuckWatch.Action.GiveUp)
+        {
+            StopNorthMovement();
+            return SkipCurrentNode("North Horn carrot stayed unreachable after bounded recovery; continuing the tour");
+        }
+        if (recovery == CarrotWalkStuckWatch.Action.Nudge)
+        {
+            StopNorthMovement();
+            var sideways = NorthHornCarrotRoute.LateralNudge(Player.Position, target);
+            var floor = vnav.FindPointOnFloor(sideways, false, 2f);
+            if (floor.HasValue && MathF.Abs(floor.Value.Y - Player.Position.Y) <= 6f)
+                AggroAvoidanceNavigation.PathfindAndMoveToUnmodified(vnav, floor.Value, false);
+            nudgeUntil = now.AddSeconds(3);
+            shortPathRequests = 0;
+            nextNorthRequest = nudgeUntil;
+            Svc.Log.Info($"Carrot hunt: lateral recovery for North Horn node {nodeId}.");
+            return false;
+        }
+        if (recovery == CarrotWalkStuckWatch.Action.Repath)
+        {
+            StopNorthMovement();
+            shortPathRequests = 0;
+            nextNorthRequest = DateTime.MinValue;
+            if (MathF.Abs(Player.Position.Y - destination.Y) > 6f && !recoveredWrongFloor)
+            {
+                recoveredWrongFloor = true;
+                if (TryInsertForcedRecovery(nodeId, expectedPosition))
+                {
+                    northWatch.RestartProgress(now);
+                    return false;
+                }
+            }
+            Svc.Log.Info($"Carrot hunt: recalculating the North Horn segment to node {nodeId}.");
+        }
+
+        if (!NavigationActivityState.IsActive(vnav.IsRunning(), vnav.IsSimpleMoveInProgress(), vnav.IsPathfinding())
+            && now >= nextNorthRequest && shortPathRequests < 3)
+        {
+            // Use vnavmesh's complete path query; do not replace it with raw monster-avoidance arcs.
+            // This is scoped to North Horn Carrot Hunt; the other modes keep their original routing.
+            var accepted = AggroAvoidanceNavigation.PathfindAndMoveToUnmodified(vnav, target, false);
+            shortPathRequests++;
+            nextNorthRequest = now.AddSeconds(2);
+            Svc.Log.Info($"Carrot hunt: North Horn node {nodeId}, path request {shortPathRequests}, accepted={accepted}.");
+        }
+        return false;
+    }
+
+    private void StopNorthMovement() => AggroAvoidanceNavigation.Stop(vnav);
+
+    protected override bool OnTransitFailure(string reason)
+    {
+        if (!ZoneData.IsInNorthHorn()) return false;
+        var nodeIndex = Steps.FindIndex(stepIndex, step => step.Type == PathfinderStepType.WalkToNode);
+        if (nodeIndex < 0) return false;
+        stepIndex = nodeIndex;
+        StopNorthMovement();
+        return SkipCurrentNode("carrot transit failed: " + reason);
+    }
+
     protected override IEnumerable<IGameObject> GetValidObjects()
     {
         return Svc.Objects
@@ -65,7 +211,8 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         return new Pathfinder(
             new Dictionary<uint, Vector3>(knownNodePositions),
             module.PluginConfig.PathfinderConfig.ReturnCost,
-            module.PluginConfig.PathfinderConfig.TeleportCost);
+            module.PluginConfig.PathfinderConfig.TeleportCost,
+            northHorn: ZoneData.IsInNorthHorn());
     }
 
     protected override unsafe Func<Chain> GetInteractionChain(
@@ -342,7 +489,7 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
 
         if (!runtimeNodesLoaded)
         {
-            foreach (var (nodeId, position) in RuntimeNodeStore.Load("carrot", territory))
+            foreach (var (nodeId, position) in NorthHornCarrotRoute.Merge(RuntimeNodeStore.Load("carrot", territory)))
             {
                 knownNodePositions[nodeId] = position;
             }
@@ -353,7 +500,8 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         var addedNode = false;
         foreach (var obj in GetValidObjects())
         {
-            var nodeId = RuntimeNodeId.FromPosition(obj.Position);
+            var nodeId = NorthHornCarrotRoute.NodeId(obj.Position);
+            if (NorthHornCarrotRoute.BakedPositions.ContainsKey(nodeId)) continue;
             if (knownNodePositions.TryGetValue(nodeId, out var knownPosition)
                 && Vector3.DistanceSquared(knownPosition, obj.Position) > 0.25f)
             {
