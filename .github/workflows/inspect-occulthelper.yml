@@ -1,0 +1,22 @@
+name: Inspect published OccultHelper
+on:
+  push:
+    branches: [inspect-occulthelper]
+    paths: ['.github/workflows/inspect-occulthelper.yml', '.github/scripts/inspect-occulthelper.py']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DOTNET_ROLL_FORWARD: Major
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install metadata decompiler
+        run: dotnet tool install --tool-path "$RUNNER_TEMP/ilspy" ilspycmd --version 9.1.0.7988
+      - name: Inspect pinned public release without executing plugin
+        run: python3 .github/scripts/inspect-occulthelper.py
