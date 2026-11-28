@@ -489,6 +489,12 @@ public class AutomatorModule : Module
 
     private bool HandleDeathReturn()
     {
+        // An independent North Horn carrot hunt owns its seconds-based recovery.
+        if (TryGetModule<CarrotsModule>(out var carrots) && carrots?.OwnsDeathRecovery == true)
+        {
+            ResetDeathReturn();
+            return false;
+        }
         var nowMs = Environment.TickCount64;
         var eligible = Config.Enabled
                        && runState.CanRunWork

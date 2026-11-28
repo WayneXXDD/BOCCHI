@@ -172,9 +172,36 @@ public static class Carrot43Checks
             Tracker.Items.Add(new Carrot(obj.Object));return obj;
         }
     }
+    private static void SafetyDeferral()
+    {
+        var r = new Rig();
+        var danger = r.Zone.Pads[0].Position;
+        r.Live(101);
+        r.Core.Toggle(); r.Core.Pause(); r.Core.ResumeAfterEscape(danger);
+        Check(r.Core.Running && !r.Core.Paused && r.Core.Phase == CarrotHuntPhase.Idle
+            && !Get<HashSet<int>>(r.Core,"finishedAuthoredIds").Contains(1),
+            "A dangerous pad must remain unfinished, even when it is the only pad.");
+        Set(r.Core,"dangerUntil",Environment.TickCount64-1);
+        r.Core.Update();
+        Check(r.Core.Running && r.Core.Phase != CarrotHuntPhase.Idle
+            && !Get<HashSet<int>>(r.Core,"finishedAuthoredIds").Contains(1),
+            "An expired danger cooldown must re-enter the actual unfinished pad instead of ending the hunt.");
+        r.Core.OnStop();
+
+        var alternate = new Rig();
+        alternate.Zone.Pads.Add(new(2,danger+new Vector3(220,0,0),40));
+        alternate.Live(102);
+        alternate.Core.Toggle(); alternate.Core.Pause(); alternate.Core.ResumeAfterEscape(danger);
+        Check(Get<CarrotData>(alternate.Core,"currentAuthored").Id == 2
+            && !Get<HashSet<int>>(alternate.Core,"finishedAuthoredIds").Contains(1),
+            "After retreat the real core must choose an alternate pad without permanently skipping the danger pad.");
+        alternate.Core.OnStop();
+    }
+
     public static void Run()
     {
         Settings();
+        SafetyDeferral();
         Cache();
         Wall();
         var rig=new Rig();var live=rig.Live(1);var second=rig.Live(2);

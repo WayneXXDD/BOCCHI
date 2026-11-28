@@ -69,6 +69,9 @@ public sealed class CarrotHunterService
     private readonly EmptyPadConfirm emptyPadConfirm = new();
     private readonly CarrotTravelProgress travelProgress = new();
     private long? combatEndedAt;
+    private Vector3? recentDanger;
+    private long dangerUntil;
+    private long nextDangerReplan;
 
     private readonly CampReturnSession campReturn = new("CarrotHunt::Return");
 
@@ -178,6 +181,8 @@ public sealed class CarrotHunterService
         Running = true;
         Phase = CarrotHuntPhase.Idle;
         finishedAuthoredIds.Clear();
+        recentDanger = null;
+        dangerUntil = nextDangerReplan = 0;
         ClearCurrent();
         stopwatch.Restart();
         pandoraAutoOpen.Hold();
@@ -247,6 +252,23 @@ public sealed class CarrotHunterService
         combatEndedAt = Environment.TickCount64;
         Resume();
     }
+
+    // Temporary deferral keeps the pad unfinished instead of repeatedly returning to an attacker.
+    public void ResumeAfterEscape(Vector3 danger)
+    {
+        recentDanger = danger;
+        dangerUntil = Environment.TickCount64 + 60_000;
+        nextDangerReplan = 0;
+        wasDown = false;
+        Resume();
+        Recalculate();
+    }
+
+    private bool IsDeferredForSafety(CarrotData pad) => IsPositionDeferredForSafety(pad.Position);
+
+    private bool IsPositionDeferredForSafety(Vector3 position) =>
+        recentDanger is { } danger && Environment.TickCount64 < dangerUntil
+        && position.Distance2D(danger) <= 80f && MathF.Abs(position.Y - danger.Y) <= 20f;
 
     public void Recalculate()
     {
@@ -343,6 +365,16 @@ public sealed class CarrotHunterService
 
     private void TickIdle()
     {
+        if (recentDanger.HasValue && carrotLocations.GetHuntPads(zones.GetZone()).Any(c => !finishedAuthoredIds.Contains(c.Id)))
+        {
+            if (Environment.TickCount64 >= nextDangerReplan)
+            {
+                nextDangerReplan = Environment.TickCount64 + 1000;
+                if (Environment.TickCount64 >= dangerUntil) recentDanger = null;
+                RecalculateAndAdvance();
+            }
+            return;
+        }
         if (vnav.IsRunning())
         {
             vnav.Stop();
@@ -1141,7 +1173,7 @@ public sealed class CarrotHunterService
 
         foreach (Carrot live in carrots.Carrots)
         {
-            if (!live.IsValid() || usedLiveCarrotIdsAtPad.Contains(live.GameObjectId) || gaveUpLiveCarrotIds.Contains(live.GameObjectId))
+            if (!live.IsValid() || IsPositionDeferredForSafety(live.GetPosition()) || usedLiveCarrotIdsAtPad.Contains(live.GameObjectId) || gaveUpLiveCarrotIds.Contains(live.GameObjectId))
             {
                 continue;
             }
@@ -1180,7 +1212,7 @@ public sealed class CarrotHunterService
     {
         IZone zone = zones.GetZone();
         List<CarrotData> remaining = carrotLocations.GetHuntPads(zone)
-            .Where(c => !finishedAuthoredIds.Contains(c.Id))
+            .Where(c => !finishedAuthoredIds.Contains(c.Id) && !IsDeferredForSafety(c))
             .ToList();
 
         tour.Clear();
@@ -1483,7 +1515,7 @@ public sealed class CarrotHunterService
 
         foreach (Carrot live in carrots.Carrots)
         {
-            if (!live.IsValid() || usedLiveCarrotIdsAtPad.Contains(live.GameObjectId) || gaveUpLiveCarrotIds.Contains(live.GameObjectId))
+            if (!live.IsValid() || IsPositionDeferredForSafety(live.GetPosition()) || usedLiveCarrotIdsAtPad.Contains(live.GameObjectId) || gaveUpLiveCarrotIds.Contains(live.GameObjectId))
             {
                 continue;
             }
@@ -1553,6 +1585,7 @@ public sealed class CarrotHunterService
 
     private bool IsAllowedOnNorthHornTour(CarrotData pad, CarrotData? currentPad = null)
     {
+        if (IsDeferredForSafety(pad)) return false;
         if (!NorthHornCarrotRegions.AppliesTo(zones.GetZone().ZoneId))
         {
             return true;
@@ -1574,7 +1607,7 @@ public sealed class CarrotHunterService
         int activeOrder = int.MaxValue;
         foreach (CarrotData remaining in carrotLocations.GetHuntPads(zones.GetZone()))
         {
-            if (finishedAuthoredIds.Contains(remaining.Id))
+            if (finishedAuthoredIds.Contains(remaining.Id) || IsDeferredForSafety(remaining))
             {
                 continue;
             }
@@ -1596,7 +1629,7 @@ public sealed class CarrotHunterService
         Vector3 pos = live.GetPosition();
         float matchSq = HuntDistances.MatchRadiusSq;
         return carrotLocations.GetHuntPads(zones.GetZone())
-            .Where(c => !finishedAuthoredIds.Contains(c.Id))
+            .Where(c => !finishedAuthoredIds.Contains(c.Id) && !IsDeferredForSafety(c))
             .OrderBy(c => Vector3.DistanceSquared(c.Position, pos))
             .FirstOrDefault(c => Vector3.DistanceSquared(c.Position, pos) <= matchSq);
     }
@@ -1639,7 +1672,7 @@ public sealed class CarrotHunterService
     private Carrot? FindUnusedLiveCarrotNear(CarrotData authored, float matchRadiusSq)
     {
         return carrots.Carrots
-            .Where(c => c.IsValid())
+            .Where(c => c.IsValid() && !IsPositionDeferredForSafety(c.GetPosition()))
             .Where(c => !usedLiveCarrotIdsAtPad.Contains(c.GameObjectId) && !gaveUpLiveCarrotIds.Contains(c.GameObjectId))
             .Where(c => Vector3.DistanceSquared(authored.Position, c.GetPosition()) <= matchRadiusSq)
             .OrderBy(c => Vector3.DistanceSquared(authored.Position, c.GetPosition()))

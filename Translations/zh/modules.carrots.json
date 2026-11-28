@@ -28,6 +28,21 @@
         "scout_without_carrots": {
           "label": "没有胡萝卜也侦察",
           "tooltip": "没有幸运胡萝卜时也按路线走一遍，需要胡萝卜的点直接跳过。"
+        },
+        "flee_instead_of_fight": {
+          "label": "北島：被攻擊時持續撤退",
+          "tooltip": "保持移動直到脫戰，期間暫停 BossMod／BMR AI 與 PromeRotation。其他獨立啟動的戰鬥插件也需配合停止攻擊。剛引怪附近的點位延後 60 秒搜尋；關閉此項則沿用原本反擊模式。"
+        },
+        "auto_return_on_carrot_death": {
+          "label": "北島：死亡後自動返回營地",
+          "tooltip": "胡蘿蔔搜尋中獨立生效，不需要啟用 FATE／CE 自動化總開關。"
+        },
+        "carrot_death_return_seconds": {
+          "label": "死亡返回等待秒數"
+        },
+        "resume_carrot_after_death": {
+          "label": "北島：復活後繼續尋找胡蘿蔔",
+          "tooltip": "等待讀圖與戰鬥結束後，重新安排未完成的點位。手動暫停或停止優先。"
         }
       }
     }
