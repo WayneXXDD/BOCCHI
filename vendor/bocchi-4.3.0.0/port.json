@@ -223,6 +223,57 @@
         {
           "before": "        TryNavigateToward(via, viaArrival);",
           "after": "        TryNavigateToward(via, walkViaIndex == 1 ? 1.0f : viaArrival);"
+        },
+        {
+          "before": "    private long? combatEndedAt;",
+          "after": "    private long? combatEndedAt;\n    private Vector3? recentDanger;\n    private long dangerUntil;\n    private long nextDangerReplan;"
+        },
+        {
+          "before": "    public void Recalculate()\n",
+          "after": "    // Temporary deferral keeps the pad unfinished instead of repeatedly returning to an attacker.\n    public void ResumeAfterEscape(Vector3 danger)\n    {\n        recentDanger = danger;\n        dangerUntil = Environment.TickCount64 + 60_000;\n        nextDangerReplan = 0;\n        wasDown = false;\n        Resume();\n        Recalculate();\n    }\n\n    private bool IsDeferredForSafety(CarrotData pad) =>\n        recentDanger is { } danger && Environment.TickCount64 < dangerUntil\n        && pad.Position.Distance2D(danger) <= 80f && MathF.Abs(pad.Position.Y - danger.Y) <= 20f;\n\n    public void Recalculate()\n"
+        },
+        {
+          "before": "    private void TickIdle()\n    {",
+          "after": "    private void TickIdle()\n    {\n        if (carrotLocations.GetHuntPads(zones.GetZone()).Any(c => !finishedAuthoredIds.Contains(c.Id) && IsDeferredForSafety(c)))\n        {\n            if (Environment.TickCount64 >= nextDangerReplan)\n            {\n                nextDangerReplan = Environment.TickCount64 + 1000;\n                RecalculateAndAdvance();\n            }\n            return;\n        }"
+        },
+        {
+          "before": ".Where(c => !finishedAuthoredIds.Contains(c.Id))",
+          "after": ".Where(c => !finishedAuthoredIds.Contains(c.Id) && !IsDeferredForSafety(c))",
+          "all": true
+        },
+        {
+          "before": "    private bool IsAllowedOnNorthHornTour(CarrotData pad, CarrotData? currentPad = null)\n    {",
+          "after": "    private bool IsAllowedOnNorthHornTour(CarrotData pad, CarrotData? currentPad = null)\n    {\n        if (IsDeferredForSafety(pad)) return false;"
+        },
+        {
+          "before": "            if (finishedAuthoredIds.Contains(remaining.Id))",
+          "after": "            if (finishedAuthoredIds.Contains(remaining.Id) || IsDeferredForSafety(remaining))"
+        },
+        {
+          "before": "        finishedAuthoredIds.Clear();\n        ClearCurrent();",
+          "after": "        finishedAuthoredIds.Clear();\n        recentDanger = null;\n        dangerUntil = nextDangerReplan = 0;\n        ClearCurrent();"
+        },
+        {
+          "before": "if (carrotLocations.GetHuntPads(zones.GetZone()).Any(c => !finishedAuthoredIds.Contains(c.Id) && IsDeferredForSafety(c)))",
+          "after": "if (recentDanger.HasValue && carrotLocations.GetHuntPads(zones.GetZone()).Any(c => !finishedAuthoredIds.Contains(c.Id)))"
+        },
+        {
+          "before": "                nextDangerReplan = Environment.TickCount64 + 1000;\n                RecalculateAndAdvance();",
+          "after": "                nextDangerReplan = Environment.TickCount64 + 1000;\n                if (Environment.TickCount64 >= dangerUntil) recentDanger = null;\n                RecalculateAndAdvance();"
+        },
+        {
+          "before": "    private bool IsDeferredForSafety(CarrotData pad) =>\n        recentDanger is { } danger && Environment.TickCount64 < dangerUntil\n        && pad.Position.Distance2D(danger) <= 80f && MathF.Abs(pad.Position.Y - danger.Y) <= 20f;",
+          "after": "    private bool IsDeferredForSafety(CarrotData pad) => IsPositionDeferredForSafety(pad.Position);\n\n    private bool IsPositionDeferredForSafety(Vector3 position) =>\n        recentDanger is { } danger && Environment.TickCount64 < dangerUntil\n        && position.Distance2D(danger) <= 80f && MathF.Abs(position.Y - danger.Y) <= 20f;"
+        },
+        {
+          "before": ".Where(c => c.IsValid())",
+          "after": ".Where(c => c.IsValid() && !IsPositionDeferredForSafety(c.GetPosition()))",
+          "all": true
+        },
+        {
+          "before": "if (!live.IsValid() || usedLiveCarrotIdsAtPad.Contains(live.GameObjectId) || gaveUpLiveCarrotIds.Contains(live.GameObjectId))",
+          "after": "if (!live.IsValid() || IsPositionDeferredForSafety(live.GetPosition()) || usedLiveCarrotIdsAtPad.Contains(live.GameObjectId) || gaveUpLiveCarrotIds.Contains(live.GameObjectId))",
+          "all": true
         }
       ]
     },
@@ -418,10 +469,6 @@
       "gitBlob": "d0dc651a8abe04db4a656c9fdfdd2d81661f0c96"
     },
     {
-      "path": "BOCCHI/Modules/Carrots/CarrotsConfig.cs",
-      "gitBlob": "832c3f4a338fa1ecc409f1272b0604ab2620f5e9"
-    },
-    {
       "path": "BOCCHI/Modules/CeCrowdsource/CeCrowdsourceConfig.cs",
       "gitBlob": "69987cf717f9f3d82ba075f372abe74e52bd53ac"
     },
@@ -484,6 +531,14 @@
     {
       "path": "BOCCHI/Pathfinding/Hunter.cs",
       "gitBlob": "ed07bb7de8f824efefc820bf92f99b6c56ae3a94"
+    }
+  ],
+  "compatibleExtensions": [
+    {
+      "path": "BOCCHI/Modules/Carrots/CarrotsConfig.cs",
+      "originalGitBlob": "832c3f4a338fa1ecc409f1272b0604ab2620f5e9",
+      "original": "using Ocelot.Config.Attributes;\nusing Ocelot.Modules;\n\nnamespace BOCCHI.Modules.Carrots;\n\npublic class CarrotsConfig : ModuleConfig\n{\n    [Checkbox]\n    [Label(\"generic.label.enabled\")]\n    public bool Enabled { get; set; } = true;\n\n    [Checkbox]\n    [DependsOn(nameof(Enabled))]\n    public bool DrawLineToCarrots { get; set; } = true;\n\n    public bool ShouldDrawLineToCarrots\n    {\n        get => IsPropertyEnabled(nameof(DrawLineToCarrots));\n    }\n\n    [Checkbox]\n    [Experimental]\n    [Illegal]\n    [RequiredPlugin(\"vnavmesh\", \"Lifestream\")]\n    [DependsOn(nameof(Enabled))]\n    [Label(\"modules.carrots.config.show_hunt_button.label\")]\n    public bool EnableCarrotHunt { get; set; } = false;\n\n    public bool ShouldEnableCarrotHunt\n    {\n        get => IsPropertyEnabled(nameof(EnableCarrotHunt));\n    }\n\n    [Checkbox]\n    [Experimental]\n    [DependsOn(nameof(Enabled), nameof(EnableCarrotHunt))]\n\n    public bool RepeatCarrotHunt { get; set; } = false;\n\n    [Checkbox]\n    [DependsOn(nameof(Enabled), nameof(EnableCarrotHunt))]\n    public bool ScoutWithoutCarrots { get; set; } = false;\n\n    public bool ShouldScoutWithoutCarrots\n    {\n        get => IsPropertyEnabled(nameof(ScoutWithoutCarrots));\n    }\n}\n",
+      "appendBeforeFinalBrace": "\n    [Checkbox]\n    [DependsOn(nameof(Enabled), nameof(EnableCarrotHunt))]\n    public bool FleeInsteadOfFight { get; set; } = true;\n\n    [Checkbox]\n    [DependsOn(nameof(Enabled), nameof(EnableCarrotHunt))]\n    public bool AutoReturnOnCarrotDeath { get; set; } = true;\n\n    [IntRange(1, 60)]\n    [DependsOn(nameof(Enabled), nameof(EnableCarrotHunt), nameof(AutoReturnOnCarrotDeath))]\n    public int CarrotDeathReturnSeconds { get; set; } = 5;\n\n    [Checkbox]\n    [DependsOn(nameof(Enabled), nameof(EnableCarrotHunt))]\n    public bool ResumeCarrotAfterDeath { get; set; } = true;\n"
     }
   ]
 }

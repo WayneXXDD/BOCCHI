@@ -41,6 +41,8 @@ public class CarrotsModule(Plugin plugin, Config config) : Module(plugin, config
         get => tracker.carrots;
     }
 
+    public bool OwnsDeathRecovery => fullHunter?.HandlesDeathRecovery == true;
+
     public bool IsHuntRunning => fullHunter?.Core.Running == true || hunter?.IsRunning == true;
 
     public bool IsHuntPaused => fullHunter?.Core.Paused == true || hunter?.IsPaused == true;

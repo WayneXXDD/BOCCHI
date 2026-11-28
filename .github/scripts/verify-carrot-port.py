@@ -8,6 +8,12 @@ def blob(path):
     return hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
 for entry in manifest['files']+manifest['preserved']:
     assert blob(entry['path'])==entry['gitBlob'], f"Source/config identity changed: {entry['path']}"
+for entry in manifest.get('compatibleExtensions', []):
+    original=entry['original']
+    data=original.encode('utf-8')
+    assert hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()==entry['originalGitBlob']
+    expected=original.rstrip()[:-1]+entry['appendBeforeFinalBrace']+'}\n'
+    assert expected==(root/entry['path']).read_text(encoding='utf-8'), f"Existing settings changed: {entry['path']}"
 prefix="using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Threading.Tasks;\n"
 for port in manifest['ports']:
     source=(root/'vendor/bocchi-4.3.0.0'/port['source']).read_text(encoding='utf-8-sig')

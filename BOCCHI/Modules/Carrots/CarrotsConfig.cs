@@ -45,4 +45,20 @@ public class CarrotsConfig : ModuleConfig
     {
         get => IsPropertyEnabled(nameof(ScoutWithoutCarrots));
     }
+
+    [Checkbox]
+    [DependsOn(nameof(Enabled), nameof(EnableCarrotHunt))]
+    public bool FleeInsteadOfFight { get; set; } = true;
+
+    [Checkbox]
+    [DependsOn(nameof(Enabled), nameof(EnableCarrotHunt))]
+    public bool AutoReturnOnCarrotDeath { get; set; } = true;
+
+    [IntRange(1, 60)]
+    [DependsOn(nameof(Enabled), nameof(EnableCarrotHunt), nameof(AutoReturnOnCarrotDeath))]
+    public int CarrotDeathReturnSeconds { get; set; } = 5;
+
+    [Checkbox]
+    [DependsOn(nameof(Enabled), nameof(EnableCarrotHunt))]
+    public bool ResumeCarrotAfterDeath { get; set; } = true;
 }

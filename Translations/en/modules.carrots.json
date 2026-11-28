@@ -28,6 +28,21 @@
         "scout_without_carrots": {
           "label": "Scout without Fortune Carrots",
           "tooltip": "Walk the route even with no Fortune Carrots and skip spots that need one."
+        },
+        "flee_instead_of_fight": {
+          "label": "North Horn: retreat instead of fighting",
+          "tooltip": "Keep moving until combat ends. Suppress BossMod/BMR AI and PromeRotation during retreat; other independently running combat plugins must also allow retreat. Recent danger pads are deferred for 60 seconds."
+        },
+        "auto_return_on_carrot_death": {
+          "label": "North Horn: automatically Return after death",
+          "tooltip": "Works while Carrot Hunt is active, independently of the FATE/CE automation switch."
+        },
+        "carrot_death_return_seconds": {
+          "label": "Seconds before death Return"
+        },
+        "resume_carrot_after_death": {
+          "label": "North Horn: resume Carrot Hunt after revival",
+          "tooltip": "Wait for loading and combat to end, then replan unfinished pads. Manual Pause and Stop take priority."
         }
       }
     }

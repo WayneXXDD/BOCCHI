@@ -2,7 +2,7 @@ name: Build and publish BOCCHI
 on:
   workflow_dispatch:
   push:
-    branches: [main, carrot-43-port]
+    branches: [main, carrot-43-port, carrot-safety]
     paths: ['BOCCHI/**', 'Data/**', 'Translations/**', 'assets/**', 'tests/**', 'vendor/**', 'CHANGELOG.md', 'README.md', 'LICENSE.md', '.github/workflows/build.yml', '.github/scripts/**']
 permissions:
   contents: write
