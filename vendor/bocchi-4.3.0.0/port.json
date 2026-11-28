@@ -108,6 +108,11 @@
       "path": "vendor/bocchi-4.3.0.0/BOCCHI.Common/Data/Zones/Implementations/NorthHorn/NorthHorn.cs",
       "source": "BOCCHI.Common/Data/Zones/Implementations/NorthHorn/NorthHorn.cs",
       "gitBlob": "f3b4bc1884a74ee384c3263018318256afbcad62"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Treasure/Services/CarrotPadCatalog.cs",
+      "source": "BOCCHI.Treasure/Services/CarrotPadCatalog.cs",
+      "gitBlob": "0b5dbff41ffd9b43540b6f606f6e9e55f191d14e"
     }
   ],
   "ports": [
@@ -344,6 +349,11 @@
           "all": false
         }
       ]
+    },
+    {
+      "source": "BOCCHI.Treasure/Services/CarrotPadCatalog.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/CarrotPadCatalog.cs",
+      "patches": []
     }
   ],
   "preserved": [

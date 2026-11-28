@@ -132,11 +132,14 @@ public sealed class CarrotLocationSyncService(IReadOnlyList<CarrotData>? supplie
         result = zone.GetCarrotData();
         if (zone.ZoneId == ZoneId.NorthHorn)
         {
-            int id = 1000;
-            foreach (var p in BOCCHI.Pathfinding.RuntimeNodeStore.Load("carrot", (uint)zone.ZoneId).Values)
-                if (float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z) && p.Y > -250
-                    && !result.Any(c => Vector3.DistanceSquared(c.Position, p) <= 25f))
-                    result.Add(new CarrotData(++id, p, 0));
+            // The old cache includes synthetic copies of every baked pad. Feed only
+            // additional observations to the upstream correction/dedup algorithm.
+            var observed = BOCCHI.Pathfinding.RuntimeNodeStore.Load("carrot", (uint)zone.ZoneId).Values
+                .Where(p => float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z) && p.Y > -250)
+                .Where(p => !result.Any(c => Vector3.DistanceSquared(c.Position,p) <= 25f))
+                .OrderBy(p=>p.X).ThenBy(p=>p.Y).ThenBy(p=>p.Z)
+                .Select((p,index)=>new AcceptedCarrotLocation(index+1,zone.TerritoryType,p)).ToArray();
+            result = CarrotPadCatalog.Merge(result,observed);
         }
         pads[zone.TerritoryType] = result;
         return result;
@@ -232,3 +235,6 @@ public static class OccultObjectType
     public const uint Carrot = (uint)BOCCHI.Enums.OccultObjectType.Carrot;
     public const uint BunnyChest = (uint)BOCCHI.Enums.OccultObjectType.BunnyChest;
 }
+
+public static class CrowdsourcedPadCorrection { public const float MaxCorrectionSq = 50f * 50f; }
+public static class TreasurePathing { public static bool IsUnloadAltitude(Vector3 position) => position.Y <= -250f; }

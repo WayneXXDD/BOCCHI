@@ -174,6 +174,7 @@ public static class Carrot43Checks
     public static void Run()
     {
         Settings();
+        Cache();
         var rig=new Rig();var live=rig.Live(1);var second=rig.Live(2);
         rig.Core.Toggle();
         Check(rig.Core.Running && rig.Core.Phase==CarrotHuntPhase.Pathing && rig.Mode.Starts==1 && !rig.Pandora.Enabled,"actual upstream Toggle must initialize the route and hold Pandora auto-open.");
@@ -243,6 +244,21 @@ public static class Carrot43Checks
             "The original ten-second outrun grace must reset after combat.");
         Check(NorthHornData.Pads.Length==25 && NorthHornData.Aetherytes.Length==6,"The full engine must use the pinned authored data.");
         Console.WriteLine("Carrot43: actual upstream phase machine, retry/confirmation, double-spawn, pause/resume, death/scene, travel, cleanup, loop and legacy settings passed.");
+    }
+    private static void Cache()
+    {
+        var baked=NorthHornData.Pads.ToList();
+        var wall=baked.Single(p=>p.Id==25);
+        var actual=wall.Position+new Vector3(2,0,-14);
+        var remote=new[]{new AcceptedCarrotLocation(1,1346,actual)};
+        var merged=CarrotPadCatalog.Merge(baked,remote);
+        Check(merged.Count==25 && merged.Single(p=>p.Id==25).Position==actual,
+            "A real wall-side observation must correct the existing pad instead of adding a duplicate visit.");
+        var far=new Vector3(1300,160,1300);
+        merged=CarrotPadCatalog.Merge(baked,new[]{new AcceptedCarrotLocation(2,1346,far)});
+        Check(merged.Count==26 && merged.Any(p=>p.Position==far),"A genuinely new runtime pad must remain available.");
+        Check(CarrotPadCatalog.Merge(baked,new[]{new AcceptedCarrotLocation(3,1346,new(0,-500,0))}).Count==25,
+            "Unloaded scene coordinates must never become search destinations.");
     }
     private static void Travel()
     {
