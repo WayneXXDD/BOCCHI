@@ -72,7 +72,7 @@ for side,m in zip(('old','new'),files):
     names=sorted(p for p in m if p.startswith('NyaDraw.Module'))
     print('@@MODULE_COUNTS@@',json.dumps({'version':side,'count':len(names),'M5':[p for p in names if '/DancingGreen.' in p or '.M5/' in p],'M6':[p for p in names if '.M6/' in p],'M7':[p for p in names if '.M7/' in p]},ensure_ascii=False),flush=True)
 budget=105000
-for version,m in zip(('new','old'),files):
+for version,m in zip(('old','new'),files):
     for name,file in m.items():
         text=file.read_text(encoding='utf-8-sig',errors='replace')
         if '.Module' in name or '.NekoVerifier' in name: continue
@@ -100,5 +100,26 @@ for name in ['NyaDraw.Vfx/StaticVfx.cs','NyaDraw.ModuleSetup/BaseModule.cs']:
     texts=[norm(m[name].read_text(encoding='utf-8-sig',errors='replace')) for m in files]
     diff=''.join(difflib.unified_diff(texts[0].splitlines(True),texts[1].splitlines(True),n=5))
     print('@@NORMALIZED@@',json.dumps({'path':name,'diff':diff[:27000]},ensure_ascii=False),flush=True)
+
+for version,m in zip(('old','new'),files):
+    targets={str(i):[] for i in (1019,1021,1023,1067)}
+    combat=[]
+    for name,file in m.items():
+        text=file.read_text(encoding='utf-8-sig',errors='replace')
+        for target in targets:
+            if re.search(r'GroupID\s*=\s*'+target+r'u?\b',text):
+                targets[target].append({'path':name,'lines':[l.strip() for l in text.splitlines() if 'GroupID' in l]})
+        if 'EnableCombatRecord' in text:
+            lines=text.splitlines()
+            hits=[i for i,l in enumerate(lines) if 'EnableCombatRecord' in l]
+            combat.append({'path':name,'excerpts':['\n'.join(lines[max(0,i-5):i+12]) for i in hits]})
+    print('@@TARGET_MODULES@@',json.dumps({'version':version,'groupIds':targets},ensure_ascii=False),flush=True)
+    print('@@COMBAT_RECORD@@',json.dumps({'version':version,'references':combat},ensure_ascii=False),flush=True)
+# Focused complete bridge bodies for height / shape / refresh behavior.
+for version,m in zip(('old','new'),files):
+    for name,file in m.items():
+        text=file.read_text(encoding='utf-8-sig',errors='replace')
+        if 'List<AOEInfoDto>' not in text or 'GetIpcSubscriber' not in text: continue
+        print('@@BRIDGE@@',json.dumps({'version':version,'path':name,'content':text[:33000]},ensure_ascii=False),flush=True)
 (root/'report.json').write_text(json.dumps({'focus':focus,'completed':True}),encoding='utf-8')
 print('@@COMPLETE@@',flush=True)
