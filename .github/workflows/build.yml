@@ -2,12 +2,12 @@ name: Build and publish BOCCHI
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['BOCCHI/**', 'Data/**', 'Translations/**', 'assets/**', 'tests/**', 'CHANGELOG.md', 'README.md', 'LICENSE.md', '.github/workflows/build.yml', '.github/scripts/**']
+    branches: [main, carrot-43-port]
+    paths: ['BOCCHI/**', 'Data/**', 'Translations/**', 'assets/**', 'tests/**', 'vendor/**', 'CHANGELOG.md', 'README.md', 'LICENSE.md', '.github/workflows/build.yml', '.github/scripts/**']
 permissions:
   contents: write
 concurrency:
-  group: bocchi-publish
+  group: bocchi-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   publish:
@@ -20,6 +20,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Verify complete upstream port and preserved settings schema
+        run: python .github/scripts/verify-carrot-port.py
       - name: Build with Global Dalamud API 15 and run smoke checks
         run: |
           $ErrorActionPreference = 'Stop'
@@ -35,6 +37,7 @@ jobs:
           dotnet build tests/BOCCHI.DataSmoke/BOCCHI.DataSmoke.csproj -c Debug --no-restore "-p:DalamudLibPath=$dir/" "-p:DalamudRuntimePath=$dir/" -p:NuGetAudit=false
           dotnet run --project tests/BOCCHI.DataSmoke/BOCCHI.DataSmoke.csproj -c Debug --no-build
       - name: Package and publish to plugin-repo
+        if: github.ref == 'refs/heads/main'
         run: |
           $ErrorActionPreference = 'Stop'
           function Git([string[]]$Arguments) {

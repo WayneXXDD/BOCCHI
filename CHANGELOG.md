@@ -1,3 +1,13 @@
+# 3.6.4.0
+
+- 北島胡蘿蔔真正接上原版 BOCCHI 4.3.0.0 的完整 CarrotHunterService，不再由舊版 Hunter 的北島片段替代。
+- 保留完整八階段流程：分區最近鄰巡路、回城／晶點成本選擇、現場點位綁定、空點確認、道具施放確認與三次重試、兔箱等待及互動、同點雙生、循環、暫停續跑及復活重排。
+- 一併移植原版 CarrotPadCatalog 點位修正／去重、WalkStuckWatch、EmptyPadConfirm、NorthHornCarrotRegions、HuntDistances、CampReturnSession、NinjaHideAssist／威脅判定、上下坐騎及背包道具輔助；晶點和 25 個胡蘿蔔資料同樣固定至原版 commit 5fd7e13。
+- 保留使用者實測的牆邊入口（地圖 3.5、34.9）、同樓層抵達判定，以及下坐騎／跳躍／衝刺動作鎖結束後才使用 Fortune Carrot。現場胡蘿蔔載入後不會跳過入口。
+- 框架相容層沿用本分支的 Ocelot 1.1.5、Global Return 確認、Lifestream、BossMod/BMR/PromeRotation 與已驗證本機點位快取。原版反擊流程的十秒脫離追擊寬限保留；沒有新增遠端座標上傳或更換 4.x 設定介面。
+- 保持 assembly、InternalName、BOCCHI.Config、全部既有設定模型、設定遷移與指令不變；所有設定由原物件直接讀取，不轉存另一份設定。南島胡蘿蔔及其他功能仍走既有流程。
+- GitHub CI 驗證原版原始檔 Git blob、可重現的逐項移植差異、31 個設定／指令／共用流程檔未變，以及實際八階段狀態機與設定保留測試。遊戲內地形與外部插件時序仍需實測確認。
+
 # 3.6.3.6
 
 - 實際日誌顯示：到達胡蘿蔔 1.80 公尺並下坐騎後，自動衝刺產生 0.64 秒硬直；52 毫秒後送出的道具請求未開始施放，原流程五秒後直接跳點。
