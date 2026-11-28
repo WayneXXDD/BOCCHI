@@ -999,7 +999,7 @@ public sealed class CarrotHunterService
             return walkViaIndex < walkVias.Count;
         }
 
-        TryNavigateToward(via, viaArrival);
+        TryNavigateToward(via, walkViaIndex == 1 ? 1.0f : viaArrival);
         return true;
     }
 

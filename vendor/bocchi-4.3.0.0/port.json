@@ -219,6 +219,10 @@
         {
           "before": "    public void Recalculate()\n",
           "after": "    public void ResumeAfterCombat()\n    {\n        combatEndedAt = Environment.TickCount64;\n        Resume();\n    }\n\n    public void Recalculate()\n"
+        },
+        {
+          "before": "        TryNavigateToward(via, viaArrival);",
+          "after": "        TryNavigateToward(via, walkViaIndex == 1 ? 1.0f : viaArrival);"
         }
       ]
     },

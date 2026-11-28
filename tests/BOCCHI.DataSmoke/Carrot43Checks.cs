@@ -78,11 +78,12 @@ public static class Carrot43Checks
         public bool Ready=true,Moving;
         public int Requests,Stops;
         public Vector3 Target;
+        public float Radius;
         public bool IsAvailable()=>true;
         public bool IsNavmeshReady()=>Ready;
         public bool IsPathfinding()=>false;
         public bool IsRunning()=>Moving;
-        public void PathfindAndMoveCloseTo(Vector3 p,bool f,float r){Target=p;Requests++;Moving=true;}
+        public void PathfindAndMoveCloseTo(Vector3 p,bool f,float r){Target=p;Radius=r;Requests++;Moving=true;}
         public void Stop(){Stops++;Moving=false;}
     }
     private sealed class Zone : IZone,IZoneProvider
@@ -175,6 +176,7 @@ public static class Carrot43Checks
     {
         Settings();
         Cache();
+        Wall();
         var rig=new Rig();var live=rig.Live(1);var second=rig.Live(2);
         rig.Core.Toggle();
         Check(rig.Core.Running && rig.Core.Phase==CarrotHuntPhase.Pathing && rig.Mode.Starts==1 && !rig.Pandora.Enabled,"actual upstream Toggle must initialize the route and hold Pandora auto-open.");
@@ -244,6 +246,23 @@ public static class Carrot43Checks
             "The original ten-second outrun grace must reset after combat.");
         Check(NorthHornData.Pads.Length==25 && NorthHornData.Aetherytes.Length==6,"The full engine must use the pinned authored data.");
         Console.WriteLine("Carrot43: actual upstream phase machine, retry/confirmation, double-spawn, pause/resume, death/scene, travel, cleanup, loop and legacy settings passed.");
+    }
+    private static void Wall()
+    {
+        var r=new Rig();
+        var pad=NorthHornData.Pads.Single(p=>p.Id==25);
+        r.Zone.Pads.Clear();r.Zone.Pads.Add(pad);
+        r.Player.Position=new(-929,160,721); // Reported wall collision at map 2.9,35.9.
+        r.Flags.Add(ConditionFlag.Mounted);
+        r.Live(25,new Vector3(-954,157.8f,706)); // Loaded live object on the far side.
+        r.Core.Toggle();r.Core.Update();
+        Check(Get<int>(r.Core,"walkViaIndex")==1 && r.Nav.Target==new Vector3(-899,157.8f,671)
+            && r.Nav.Radius<1.5f && r.Game.Uses==0,
+            "A loaded live carrot must not bypass the measured wall opening, whose path radius must be tighter than its arrival gate.");
+        r.Player.Position=r.Nav.Target;r.Nav.Stop();r.Core.Update();
+        Check(Get<int>(r.Core,"walkViaIndex")==2 && r.Nav.Target==new Vector3(-954,157.8f,706),
+            "After reaching the opening, the same core must continue to the live carrot.");
+        r.Core.OnStop();
     }
     private static void Cache()
     {

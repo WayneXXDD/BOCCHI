@@ -237,4 +237,4 @@ public static class OccultObjectType
 }
 
 public static class CrowdsourcedPadCorrection { public const float MaxCorrectionSq = 50f * 50f; }
-public static class TreasurePathing { public static bool IsUnloadAltitude(Vector3 position) => position.Y <= -250f; }
+public static class TreasurePathing { public static bool IsUnloadAltitude(Vector3 position) => position.Y < -250f; }
