@@ -1015,6 +1015,9 @@ public sealed class CarrotHunterService
 
     private void RecalculateAndAdvance(int? preferStartId = null)
     {
+        // Wayne: a local diversion must cancel the old Return/teleport owner before detaching it.
+        if (activeTeleportChain != null || campReturn.HasChain)
+            chainManager.CancelWhere(name => name.StartsWith("CarrotHunt", StringComparison.Ordinal));
         ClearHop();
         campReturn.Detach();
         returnThenAethernet = false;
@@ -1592,6 +1595,7 @@ public sealed class CarrotHunterService
 
     private void CancelTravelForLocalCarrot()
     {
+        chainManager.CancelWhere(name => name.StartsWith("CarrotHunt", StringComparison.Ordinal));
         ClearHop();
         campReturn.Detach();
         returnThenAethernet = false;

@@ -8,6 +8,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\BOCCHI\BOCCHI.csproj" />
+    <Reference Include="Dalamud" HintPath="$(DalamudRuntimePath)\Dalamud.dll" />
+    <Reference Include="Lumina" HintPath="$(DalamudRuntimePath)\Lumina.dll" />
+    <Reference Include="Lumina.Excel" HintPath="$(DalamudRuntimePath)\Lumina.Excel.dll" />
     <Reference Include="Newtonsoft.Json" HintPath="$(DalamudRuntimePath)\Newtonsoft.Json.dll" />
   </ItemGroup>
   <ItemGroup Condition="Exists('$(DalamudRuntimePath)\Dalamud.dll')">

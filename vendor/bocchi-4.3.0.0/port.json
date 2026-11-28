@@ -182,6 +182,14 @@
         {
           "before": "        unsafe\n        {\n            GameObject* gameObject = (GameObject*)(void*)bunny.Address;\n            if (!gameObject->GetIsTargetable())\n            {\n                return;\n            }\n\n            TargetSystem.Instance()->InteractWithObject(gameObject, false);\n        }",
           "after": "        gameActions.Interact(bunny);"
+        },
+        {
+          "before": "    private void RecalculateAndAdvance(int? preferStartId = null)\n    {\n",
+          "after": "    private void RecalculateAndAdvance(int? preferStartId = null)\n    {\n        // Wayne: a local diversion must cancel the old Return/teleport owner before detaching it.\n        if (activeTeleportChain != null || campReturn.HasChain)\n            chainManager.CancelWhere(name => name.StartsWith(\"CarrotHunt\", StringComparison.Ordinal));\n"
+        },
+        {
+          "before": "    private void CancelTravelForLocalCarrot()\n    {\n",
+          "after": "    private void CancelTravelForLocalCarrot()\n    {\n        chainManager.CancelWhere(name => name.StartsWith(\"CarrotHunt\", StringComparison.Ordinal));\n"
         }
       ]
     },
