@@ -29,14 +29,14 @@ for version,commit,expected in versions:
             files[name]={'size':len(content),'sha256':hashlib.sha256(content).hexdigest()}
         info={'version':version,'url':url,'sha256':hashlib.sha256(data).hexdigest(),'files':files}
         report['packages'].append(info)
-        print('@@PACKAGE@@',json.dumps(info,ensure_ascii=False),flush=True)
+        print('@@PACKAGE@@',json.dumps({'version':version,'sha256':info['sha256']},ensure_ascii=False),flush=True)
     dirs.append(dest)
 oldfiles,newfiles=(p['files'] for p in report['packages'])
 for name in sorted(oldfiles.keys()|newfiles.keys()):
     if oldfiles.get(name)!=newfiles.get(name):
         item={'path':name,'old':oldfiles.get(name),'new':newfiles.get(name)}
         report['changedFiles'].append(item)
-        print('@@CHANGED_FILE@@',json.dumps(item,ensure_ascii=False),flush=True)
+        print('@@CHANGED_FILE@@',json.dumps({'path':name},ensure_ascii=False),flush=True)
         if pathlib.Path(name).suffix.lower() in ('.json','.txt','.md','.cs','.csv'):
             texts=[(p/name).read_text(encoding='utf-8-sig',errors='replace') if (p/name).exists() else '' for p in dirs]
             diff=''.join(difflib.unified_diff(texts[0].splitlines(True),texts[1].splitlines(True),fromfile='old/'+name,tofile='new/'+name))
@@ -53,18 +53,52 @@ for dest in dirs:
     assert proc.returncode==0,'Metadata decompilation failed'
     sources.append(source)
 files=[{str(p.relative_to(s)):p for p in s.rglob('*.cs')} for s in sources]
-output_budget=220000
-for name in sorted(files[0].keys()|files[1].keys()):
-    texts=[m[name].read_text(encoding='utf-8-sig',errors='replace').replace('\r\n','\n') if name in m else '' for m in files]
-    if texts[0]==texts[1]: continue
-    diff=''.join(difflib.unified_diff(texts[0].splitlines(True),texts[1].splitlines(True),fromfile='1.15.1.8/'+name,tofile='1.15.1.9/'+name,n=4))
-    item={'path':name,'oldLength':len(texts[0]),'newLength':len(texts[1]),'diffLength':len(diff),'diff':diff}
-    report['sourceChanges'].append(item)
-    print('@@SOURCE_META@@',json.dumps({k:v for k,v in item.items() if k!='diff'},ensure_ascii=False),flush=True)
-    if output_budget>0:
-        emitted=diff[:min(60000,output_budget)]
-        output_budget-=len(emitted)
-        for i in range(0,len(emitted),6000):
-            print('@@DIFF_CHUNK@@',json.dumps({'path':name,'index':i,'content':emitted[i:i+6000]},ensure_ascii=False),flush=True)
-(root/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
-print('@@COMPLETE@@',json.dumps({'changedPackageFiles':len(report['changedFiles']),'changedSources':len(report['sourceChanges']),'remainingOutputBudget':output_budget}),flush=True)
+
+focus=['NyaDraw/Configuration.cs','NyaDraw/Plugin.cs','NyaDraw.Integration/AOEInfoDto.cs',
+'NyaDraw.Vfx/StaticVfx.cs','NyaDraw.ModuleSetup/BaseModule.cs',
+'NyaDraw.Modules.Dawntrail.大型任务.M5/DancingGreen.cs',
+'NyaDraw.Modules.Dawntrail.大型任务.M6/SugarRiot.cs',
+'NyaDraw.Modules.Dawntrail.大型任务.M7/BruteAbombinator.cs',
+'NyaDraw.Modules.Dawntrail.幻巧战.月读幻巧战/月读幻巧战.cs']
+for name in focus:
+    for version,m in zip(('old','new'),files):
+        if name not in m: continue
+        text=m[name].read_text(encoding='utf-8-sig',errors='replace')
+        if name in ('NyaDraw.Vfx/StaticVfx.cs','NyaDraw.ModuleSetup/BaseModule.cs'):
+            continue
+        print('@@FOCUS@@',json.dumps({'version':version,'path':name,'content':text[:13000]},ensure_ascii=False),flush=True)
+# Named public module additions/removals (an obfuscation rename alone is not proof a module was removed).
+for side,m in zip(('old','new'),files):
+    names=sorted(p for p in m if p.startswith('NyaDraw.Module'))
+    print('@@MODULE_COUNTS@@',json.dumps({'version':side,'count':len(names),'M5':[p for p in names if '/DancingGreen.' in p or '.M5/' in p],'M6':[p for p in names if '.M6/' in p],'M7':[p for p in names if '.M7/' in p]},ensure_ascii=False),flush=True)
+budget=105000
+for version,m in zip(('new','old'),files):
+    for name,file in m.items():
+        text=file.read_text(encoding='utf-8-sig',errors='replace')
+        if '.Module' in name or '.NekoVerifier' in name: continue
+        needles=r'IDtrBar|ShowDtr|BossModDuties|BossModReborn|UseBossMod|AutoDrawBossMod|AOEInfoDto|BossMod\.'
+        lines=text.splitlines()
+        hits=[i for i,line in enumerate(lines) if re.search(needles,line)]
+        if not hits: continue
+        print('@@HITS_META@@',json.dumps({'version':version,'path':name,'length':len(text),'hits':len(hits)},ensure_ascii=False),flush=True)
+        used=set()
+        excerpts=[]
+        for i in hits[:18]:
+            for n in range(max(0,i-6),min(len(lines),i+12)):
+                if n not in used:
+                    used.add(n)
+                    excerpts.append(f'{n+1}: {lines[n]}')
+        excerpt='\n'.join(excerpts)[:24000]
+        if budget>0:
+            excerpt=excerpt[:budget]
+            budget-=len(excerpt)
+            print('@@HITS@@',json.dumps({'version':version,'path':name,'content':excerpt},ensure_ascii=False),flush=True)
+# Diff core source after normalizing obfuscator-generated names, not natural feature names.
+def norm(text):
+    return re.sub(r'\b(?=[A-Za-z0-9_]{17,}\b)(?=[A-Za-z0-9_]*[0-9])[A-Za-z_][A-Za-z0-9_]*\b','OBF',text)
+for name in ['NyaDraw.Vfx/StaticVfx.cs','NyaDraw.ModuleSetup/BaseModule.cs']:
+    texts=[norm(m[name].read_text(encoding='utf-8-sig',errors='replace')) for m in files]
+    diff=''.join(difflib.unified_diff(texts[0].splitlines(True),texts[1].splitlines(True),n=5))
+    print('@@NORMALIZED@@',json.dumps({'path':name,'diff':diff[:27000]},ensure_ascii=False),flush=True)
+(root/'report.json').write_text(json.dumps({'focus':focus,'completed':True}),encoding='utf-8')
+print('@@COMPLETE@@',flush=True)
