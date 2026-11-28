@@ -1,0 +1,28 @@
+name: Compare published NyaDraw versions
+on:
+  push:
+    branches: [inspect-nyadraw]
+    paths: ['.github/workflows/inspect-nyadraw.yml', '.github/scripts/inspect-nyadraw.py']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      DOTNET_ROLL_FORWARD: Major
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install metadata reader
+        run: dotnet tool install --tool-path "$RUNNER_TEMP/ilspy" ilspycmd --version 9.1.0.7988
+      - name: Compare pinned public packages without executing plugin
+        run: python3 .github/scripts/inspect-nyadraw.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: NyaDraw-version-comparison
+          path: ${{ runner.temp }}/nyadraw-review/report.json
+          retention-days: 3
