@@ -25,7 +25,7 @@ public enum UpdateLimitMode { Milliseconds }
 public sealed class UpdateLimit { public UpdateLimitMode Mode { get; init; } public int Limit { get; init; } }
 public sealed class UIConfig { }
 public sealed class MainWindow { }
-public interface ITranslator<T> { string T(string key); }
+public interface ITranslator<TContext> { string T(string key); }
 public sealed class LegacyTranslator : ITranslator<MainWindow>
 {
     public string T(string key) => key.EndsWith("off_left_zone", StringComparison.Ordinal)
@@ -76,7 +76,7 @@ public static class HostExtensions
 {
     public static float Distance2D(this Vector3 a, Vector3 b) => Vector2.Distance(new(a.X, a.Z), new(b.X, b.Z));
     public static float Distance(this Vector3 a, Vector3 b) => Vector3.Distance(a, b);
-    public static bool Has(this IEnumerable<Dalamud.Game.ClientState.Statuses.Status> statuses, uint id) => statuses?.Any(s => s.StatusId == id) == true;
+    public static bool Has(this IEnumerable<Dalamud.Game.ClientState.Statuses.IStatus> statuses, uint id) => statuses?.Any(s => s.StatusId == id) == true;
     public static bool IsTargetingPlayer(this IBattleNpc battle, IPlayerCharacter player) =>
         battle.TargetObjectId == player.GameObjectId || battle.TargetObjectId == player.EntityId;
 }
