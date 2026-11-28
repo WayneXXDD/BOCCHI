@@ -27,18 +27,24 @@ def run(args,timeout=90):
     proc=subprocess.run([str(tool),*args],text=True,capture_output=True,timeout=timeout)
     assert proc.returncode==0,proc.stderr[-6000:]
     return proc.stdout
-listing=run(['-l','c',str(dll)])
-types=[line.removeprefix('Class ').strip() for line in listing.splitlines() if line.startswith('Class ')]
-print('@@RELEVANT_TYPES@@',json.dumps([name for name in types if re.search(r'carrot|hunt|route|pathfind|zone|aethernet',name,re.I)]))
-wanted=[]
-for name in types:
-    if re.search(r'carrot',name,re.I) or re.search(r'\.(Hunter|BasePathfinder|RouteOptimizer|HuntRouteOptimizer|HuntRoutePlanner|ZoneData|AethernetData|Pathfinder)$',name):
-        if '<' not in name and '+' not in name and 'Anonymous' not in name:
-            wanted.append(name)
-wanted=sorted(set(wanted),key=lambda name:('carrot' not in name.lower(),name))[:22]
-for name in wanted:
-    source=run(['-t',name,'-r',str(dll.parent),str(dll)])
-    print('@@SOURCE@@',json.dumps({'type':name,'length':len(source),'source':source[:100000]}))
+assemblies=sorted(dest.glob('OccultHelper*.dll'))+sorted(dest.glob('Ocelot.Pathfinding.dll'))
+targets=[]
+for assembly in assemblies:
+    listing=run(['-l','c',str(assembly)])
+    types=[line.removeprefix('Class ').strip() for line in listing.splitlines() if line.startswith('Class ')]
+    relevant=[name for name in types if re.search(r'carrot|hunt|route|pathfind|zone|aethernet|mountwait|dismount|defence|defense',name,re.I)]
+    print('@@RELEVANT_TYPES@@',json.dumps({'assembly':assembly.name,'types':relevant}))
+    for name in types:
+        if '<' in name or '+' in name or 'Anonymous' in name: continue
+        if ('carrot' in name.lower()
+            or re.search(r'\.(HuntRoutePlanner|HuntRouteOptimizer|RouteOptimizer|RouteOptimization|HuntSelfDefenceService|WalkStuckWatch|EmptyPadConfirm|TreasureConfig|NorthHorn|SouthHorn|MountWait|DismountAssist|InventoryItemAssist|TreasurePathing|CampReturnSession)$',name)):
+            targets.append((assembly,name))
+targets=sorted(set(targets),key=lambda pair:('carrot' not in pair[1].lower(),pair[1]))[:36]
+for assembly,name in targets:
+    source=run(['-t',name,'-r',str(dll.parent),str(assembly)])
+    print('@@SOURCE_META@@',json.dumps({'assembly':assembly.name,'type':name,'length':len(source)}))
+    for i in range(0,min(len(source),130000),6000):
+        print('@@SOURCE_CHUNK@@',json.dumps({'type':name,'index':i,'content':source[i:i+6000]}))
 for file in dest.rglob('*'):
     if file.is_file() and file.suffix.lower() in ('.json','.txt','.md') and re.search(r'carrot|hunt',file.name,re.I):
         text=file.read_text(encoding='utf-8-sig',errors='replace')
