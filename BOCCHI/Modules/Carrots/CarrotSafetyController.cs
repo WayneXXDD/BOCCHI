@@ -35,7 +35,7 @@ public sealed class CarrotSafetyController(ICarrotSafetyHost host, Func<long>? c
     private readonly List<Vector3> trail = [];
     private readonly Queue<Vector3> retreat = [];
     private Vector3? target, progressPosition, lastPosition;
-    private Vector3 danger;
+    private Vector3? danger;
     private long lastProgress, nextPath, nextCombat, nextSprint, retryReturn;
     private long? deadSince, settledSince;
     private bool ownsPause, wasDead, manualDeathPause;
@@ -176,10 +176,10 @@ public sealed class CarrotSafetyController(ICarrotSafetyHost host, Func<long>? c
     private void BuildRetreat(CarrotSafetyFrame f)
     {
         retreat.Clear();
-        var previous = trail.LastOrDefault(p => Vector3.Distance(f.Position,p) > 5f);
-        if (f.Attackers.Count > 0 && previous != default
-            && Vector3.Dot(previous-f.Position, f.Position-danger) < 0
-            && host.FindEscapeExtension(f.Position, f.Attackers, danger) is { } away)
+        var previous = trail.Where(p => Vector3.Distance(f.Position,p) > 5f).Select(p => (Vector3?)p).LastOrDefault();
+        if (f.Attackers.Count > 0 && previous is { } prior
+            && Vector3.Dot(prior-f.Position, f.Position-(danger ?? f.Position)) < 0
+            && host.FindEscapeExtension(f.Position, f.Attackers, danger ?? f.Position) is { } away)
         {
             retreat.Enqueue(away);
             return;
@@ -212,7 +212,7 @@ public sealed class CarrotSafetyController(ICarrotSafetyHost host, Func<long>? c
                 if (time < nextPath) return;
                 nextPath = time + 2000;
                 // Still chased: extend onto a navmesh point away from current attackers.
-                if (host.FindEscapeExtension(f.Position, f.Attackers, danger) is { } extension
+                if (host.FindEscapeExtension(f.Position, f.Attackers, danger ?? f.Position) is { } extension
                     && Vector3.Distance(f.Position, extension) > 10f)
                     retreat.Enqueue(extension);
                 else return;
@@ -256,7 +256,7 @@ public sealed class CarrotSafetyController(ICarrotSafetyHost host, Func<long>? c
     {
         ownsPause = wasDead = manualDeathPause = false;
         deadSince = settledSince = null;
-        target = progressPosition = lastPosition = null;
+        target = progressPosition = lastPosition = danger = null;
         trail.Clear(); retreat.Clear();
         retryReturn = ReturnConfirmationUntil = 0;
         Phase = CarrotSafetyPhase.Idle;

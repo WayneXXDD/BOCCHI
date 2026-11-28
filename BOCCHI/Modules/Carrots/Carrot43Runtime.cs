@@ -74,7 +74,8 @@ public sealed class Carrot43Runtime
         if (settings.FleeInsteadOfFight && defending) { ReleaseDefense(); Core.Resume(); outrun.Reset(); }
         var frame = new CarrotSafetyFrame(Core.Running, Core.Paused,
             Svc.Condition[ConditionFlag.Unconscious] || player?.IsDead == true,
-            player == null || Svc.Condition[ConditionFlag.BetweenAreas] || Svc.Condition[ConditionFlag.BetweenAreas51],
+            player == null || Svc.Condition[ConditionFlag.BetweenAreas] || Svc.Condition[ConditionFlag.BetweenAreas51]
+                || (!player.IsDead && (!player.IsTargetable || player.IsCasting)),
             Svc.Condition[ConditionFlag.InCombat], Svc.Condition[ConditionFlag.Mounted], player?.Position ?? default,
             player == null ? [] : BOCCHI.TargetHelper.Enemies
                 .Where(e => e.TargetObjectId == player.GameObjectId || e.TargetObjectId == player.EntityId)

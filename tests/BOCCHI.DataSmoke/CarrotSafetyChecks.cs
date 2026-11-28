@@ -14,7 +14,7 @@ public static class CarrotSafetyChecks
         public bool Paused, Busy, Ready = true, AllowReturn = true;
         public int Pauses, Resumes, Deaths, Stops, Suppressions, Sprints, Requests;
         public readonly List<Vector3> Moves = [];
-        public Vector3? Danger;
+        public Vector3? Danger, Extension;
         public void PauseSearch() { Paused = true; Pauses++; }
         public void ResumeSearch(Vector3? danger) { Paused = false; Resumes++; Danger = danger; }
         public void SuspendForDeath() { Deaths++; Busy = false; }
@@ -22,7 +22,7 @@ public static class CarrotSafetyChecks
         public bool NavigationBusy => Busy;
         public bool NavigationReady => Ready;
         public void MoveTo(Vector3 p) { Moves.Add(p); Busy = true; }
-        public Vector3? FindEscapeExtension(Vector3 position, IReadOnlyList<Vector3> attackers, Vector3 danger) => null;
+        public Vector3? FindEscapeExtension(Vector3 position, IReadOnlyList<Vector3> attackers, Vector3 danger) => Extension;
         public void SuppressCombat() => Suppressions++;
         public void Sprint() => Sprints++;
         public bool RequestDeathReturn() { Requests++; return AllowReturn; }
@@ -116,6 +116,29 @@ public static class CarrotSafetyChecks
         safety.Cancel(); host.Paused = false;
         Check(!safety.Update(Frame(Vector3.Zero,combat:true),settings with { Flee=false }) && host.Pauses == 1,
             "Disabling retreat leaves legacy retaliation responsible for combat.");
+
+        host = new Host { Extension = new(80,0,0) }; safety = new(host,()=>now);
+        for(int x=0;x<=30;x+=10) { now+=500; safety.Update(Frame(new(x,0,0)),settings); }
+        safety.Update(Frame(new(32,0,0),combat:true) with { Attackers = [new(25,0,0)] },settings);
+        Check(host.Moves.Last()==new Vector3(80,0,0),
+            "Do not reverse straight into an attacker behind the player when a projected escape point exists.");
+        host.Busy=false;
+        safety.Update(Frame(new(80,0,0),combat:true) with { Attackers=[new(70,0,0)] },settings);
+        host.Extension=new(125,0,0); now+=2500;
+        safety.Update(Frame(new(80,0,0),combat:true) with { Attackers=[new(70,0,0)] },settings);
+        Check(host.Moves.Last()==new Vector3(125,0,0),"If still chased at an escape point, extend the route instead of waiting there.");
+
+        safety.Cancel(); host.Paused=false; host.AllowReturn=false;
+        safety.Update(Frame(Vector3.Zero,dead:true),settings); now+=5000;
+        safety.Update(Frame(Vector3.Zero,dead:true),settings);
+        Check(!safety.CanConfirmReturn(true),"A pre-existing dialog must not grant a death-return confirmation token.");
+        safety.Cancel(); host.Paused=false;
+        safety.Update(Frame(Vector3.Zero,dead:true),settings);
+        int pauseCount=host.Pauses;
+        safety.Update(Frame(Vector3.Zero,combat:true),settings);
+        Check(safety.Phase==CarrotSafetyPhase.Retreating && host.Pauses==pauseCount+1,
+            "Revival in a hostile area must escape immediately, not stand still waiting for combat to end.");
+        safety.Cancel();
 
         var restored = JsonConvert.DeserializeObject<Config>("{\"Version\":5,\"CarrotsConfig\":{\"RepeatCarrotHunt\":true,\"ScoutWithoutCarrots\":true},\"MountConfig\":{\"Mount\":123}}")!;
         Check(restored.CarrotsConfig.FleeInsteadOfFight && restored.CarrotsConfig.AutoReturnOnCarrotDeath
