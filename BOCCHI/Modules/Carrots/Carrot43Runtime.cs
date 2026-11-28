@@ -74,12 +74,12 @@ public sealed class Carrot43Runtime
         if (settings.FleeInsteadOfFight && defending) { ReleaseDefense(); Core.Resume(); outrun.Reset(); }
         var frame = new CarrotSafetyFrame(Core.Running, Core.Paused,
             Svc.Condition[ConditionFlag.Unconscious] || player?.IsDead == true,
-            player == null || Svc.Condition[ConditionFlag.BetweenAreas] || Svc.Condition[ConditionFlag.BetweenAreas51]
-                || (!player.IsDead && (!player.IsTargetable || player.IsCasting)),
+            player == null || Svc.Condition[ConditionFlag.BetweenAreas] || Svc.Condition[ConditionFlag.BetweenAreas51],
             Svc.Condition[ConditionFlag.InCombat], Svc.Condition[ConditionFlag.Mounted], player?.Position ?? default,
             player == null ? [] : BOCCHI.TargetHelper.Enemies
                 .Where(e => e.TargetObjectId == player.GameObjectId || e.TargetObjectId == player.EntityId)
-                .Select(e => e.Position).ToArray(), new LegacyZones().GetZone().GetMainAetheryte().Destination);
+                .Select(e => e.Position).ToArray(), new LegacyZones().GetZone().GetMainAetheryte().Destination,
+            player is { IsTargetable: true, IsCasting: false });
         if (safety.Update(frame, new(settings.FleeInsteadOfFight, settings.AutoReturnOnCarrotDeath,
                 settings.CarrotDeathReturnSeconds, settings.ResumeCarrotAfterDeath)))
         {

@@ -9,7 +9,7 @@ public enum CarrotSafetyPhase { Idle, Retreating, Settling, Dead, Reviving }
 
 public readonly record struct CarrotSafetySettings(bool Flee, bool AutoReturn, int ReturnDelaySeconds, bool ResumeAfterDeath);
 public readonly record struct CarrotSafetyFrame(bool Running, bool Paused, bool Dead, bool Loading,
-    bool InCombat, bool Mounted, Vector3 Position, IReadOnlyList<Vector3> Attackers, Vector3 Camp);
+    bool InCombat, bool Mounted, Vector3 Position, IReadOnlyList<Vector3> Attackers, Vector3 Camp, bool ReadyForRevival = true);
 
 public interface ICarrotSafetyHost
 {
@@ -87,6 +87,7 @@ public sealed class CarrotSafetyController(ICarrotSafetyHost host, Func<long>? c
         {
             Phase = CarrotSafetyPhase.Reviving;
             ReturnConfirmationUntil = 0;
+            if (!f.ReadyForRevival) { settledSince = null; return true; }
             if (f.InCombat)
             {
                 settledSince = null;

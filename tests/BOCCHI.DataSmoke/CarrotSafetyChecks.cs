@@ -75,6 +75,9 @@ public static class CarrotSafetyChecks
         now += 100; safety.Update(Frame(new(-200,0,0),loading:true),settings);
         now += 10_000; safety.Update(Frame(new(-200,0,0),loading:true),settings);
         Check(host.Resumes == resumes && !safety.CanConfirmReturn(true),"Loading must cancel confirmation eligibility and block resume.");
+        safety.Update(Frame(new(-200,0,0)) with { ReadyForRevival = false },settings);
+        now += 5000;
+        Check(host.Resumes == resumes,"Revival animation or casting must not resume movement.");
         safety.Update(Frame(new(-200,0,0)),settings);
         now += 3000; safety.Update(Frame(new(-200,0,0)),settings);
         Check(host.Resumes == resumes+1 && safety.Phase == CarrotSafetyPhase.Idle,"Revival resumes only after loading and stable recovery.");
@@ -139,6 +142,10 @@ public static class CarrotSafetyChecks
         Check(safety.Phase==CarrotSafetyPhase.Retreating && host.Pauses==pauseCount+1,
             "Revival in a hostile area must escape immediately, not stand still waiting for combat to end.");
         safety.Cancel();
+
+        host.Paused=false;
+        Check(!safety.Update(Frame(Vector3.Zero) with { ReadyForRevival=false },settings),
+            "The revival readiness gate must not swallow normal Fortune Carrot casting ticks.");
 
         var restored = JsonConvert.DeserializeObject<Config>("{\"Version\":5,\"CarrotsConfig\":{\"RepeatCarrotHunt\":true,\"ScoutWithoutCarrots\":true},\"MountConfig\":{\"Mount\":123}}")!;
         Check(restored.CarrotsConfig.FleeInsteadOfFight && restored.CarrotsConfig.AutoReturnOnCarrotDeath
