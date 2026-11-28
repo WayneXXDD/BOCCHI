@@ -32,26 +32,29 @@ public class CarrotsModule(Plugin plugin, Config config) : Module(plugin, config
     private readonly CarrotsTracker tracker = new();
 
     private CarrotHunt hunter = null!;
+    private Carrot43Runtime? fullHunter;
+    private bool UseFullHunter => BOCCHI.Data.ZoneData.IsInNorthHorn();
+    private Carrot43Runtime FullHunter => fullHunter ??= new(this);
 
     public List<Carrot> carrots
     {
         get => tracker.carrots;
     }
 
-    public bool IsHuntRunning => hunter?.IsRunning == true;
+    public bool IsHuntRunning => fullHunter?.Core.Running == true || hunter?.IsRunning == true;
 
-    public bool IsHuntPaused => hunter?.IsPaused == true;
+    public bool IsHuntPaused => fullHunter?.Core.Paused == true || hunter?.IsPaused == true;
 
-    public bool OwnsNavigation => IsHuntRunning || hunter?.IsCombatDefenseRunning == true || hunter?.IsNavigationRecoveryRunning == true;
+    public bool OwnsNavigation => fullHunter?.OwnsNavigation == true || IsHuntRunning || hunter?.IsCombatDefenseRunning == true || hunter?.IsNavigationRecoveryRunning == true;
 
     public bool PauseHunt(string reason)
     {
-        return hunter?.Pause(reason) == true;
+        return fullHunter?.Core.Running == true ? fullHunter.Pause() : hunter?.Pause(reason) == true;
     }
 
     public bool ResumeHunt()
     {
-        return hunter?.Resume() == true;
+        return fullHunter?.Core.Running == true ? fullHunter.Resume() : hunter?.Resume() == true;
     }
 
     private readonly Panel panel = new();
@@ -68,10 +71,10 @@ public class CarrotsModule(Plugin plugin, Config config) : Module(plugin, config
         tracker.Tick(context.Framework);
         if (BOCCHI.Data.ZoneData.IsInNorthHorn())
         {
-            hunter.ObserveRuntimeNodes();
+            FullHunter.Tick();
         }
 
-        if (BOCCHI.Data.ZoneData.IsInOccultCrescent())
+        if (BOCCHI.Data.ZoneData.IsInSouthHorn())
         {
             hunter.Update();
         }
@@ -88,7 +91,8 @@ public class CarrotsModule(Plugin plugin, Config config) : Module(plugin, config
 
         if (Config.ShouldEnableCarrotHunt && BOCCHI.Data.ZoneData.IsInOccultCrescent())
         {
-            hunter.Draw(this);
+            if (UseFullHunter) FullHunter.Draw();
+            else hunter.Draw(this);
         }
 
         return true;
@@ -102,12 +106,14 @@ public class CarrotsModule(Plugin plugin, Config config) : Module(plugin, config
 
     public void StopHunt()
     {
+        fullHunter?.Stop();
         hunter?.ReleaseCombatDefense();
         hunter?.Stop();
     }
 
     public void StopHuntForDeath()
     {
+        if (fullHunter?.SuspendForDeath() == true) return;
         if (hunter?.PauseForDeath() != true) StopHunt();
     }
 
@@ -138,6 +144,12 @@ public class CarrotsModule(Plugin plugin, Config config) : Module(plugin, config
 
         Config.EnableCarrotHunt = true;
         PluginConfig.Save();
+        if (UseFullHunter)
+        {
+            if (FullHunter.Start()) return true;
+            error = "Carrot Hunt could not start. Check Fortune Carrots and vnavmesh readiness.";
+            return false;
+        }
         hunter.Start();
         return true;
     }

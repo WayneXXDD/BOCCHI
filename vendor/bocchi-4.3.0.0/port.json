@@ -1,0 +1,439 @@
+{
+  "repository": "OhKannaDuh/BOCCHI",
+  "tag": "4.3.0.0",
+  "commit": "5fd7e13f95b37022177a2f8a757062277991fb1e",
+  "scope": "North Horn Carrot Hunt",
+  "files": [
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Treasure/Services/CarrotHunterService.cs",
+      "source": "BOCCHI.Treasure/Services/CarrotHunterService.cs",
+      "gitBlob": "0398ff512ae7f75785fc3d3d582ff79334b8d75f"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Treasure/Services/ICarrotHunter.cs",
+      "source": "BOCCHI.Treasure/Services/ICarrotHunter.cs",
+      "gitBlob": "d17eedbc540af18441fec9b9e7efc14902a1a89e"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Treasure/Data/Carrot.cs",
+      "source": "BOCCHI.Treasure/Data/Carrot.cs",
+      "gitBlob": "8d829d4886536c452d23d9499a01aa47484496c8"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Treasure/Hunt/WalkStuckWatch.cs",
+      "source": "BOCCHI.Treasure/Hunt/WalkStuckWatch.cs",
+      "gitBlob": "38e60e2ad631907f4d996e70a3598fa84774676b"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Treasure/Hunt/EmptyPadConfirm.cs",
+      "source": "BOCCHI.Treasure/Hunt/EmptyPadConfirm.cs",
+      "gitBlob": "44d9ec93590fcd1d3d7f5d5d0fb28db91fd854b3"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Treasure/Hunt/HuntDistances.cs",
+      "source": "BOCCHI.Treasure/Hunt/HuntDistances.cs",
+      "gitBlob": "a7d247506c43e10164769785e8cb70359bf53988"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Treasure/Hunt/NorthHornCarrotRegions.cs",
+      "source": "BOCCHI.Treasure/Hunt/NorthHornCarrotRegions.cs",
+      "gitBlob": "23fe557dd2cc10e1a83013f3f90ff02682bdf386"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Common/Data/Aethernet/CampReturnSession.cs",
+      "source": "BOCCHI.Common/Data/Aethernet/CampReturnSession.cs",
+      "gitBlob": "b7b441bc1e1a301ba39dacfef8c56b9d604ef71e"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Common/Data/Aethernet/AethernetData.cs",
+      "source": "BOCCHI.Common/Data/Aethernet/AethernetData.cs",
+      "gitBlob": "6c6940d3b10667ed2c8f0e939b70a25bb857f247"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Common/Services/InventoryItemAssist.cs",
+      "source": "BOCCHI.Common/Services/InventoryItemAssist.cs",
+      "gitBlob": "d90354d37f309929c4bedc9f053c23e1e38d96ea"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Common/Services/CombatRules.cs",
+      "source": "BOCCHI.Common/Services/CombatRules.cs",
+      "gitBlob": "dc5b80455ddfd6d150a9586011919ceed4a4b7f2"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Common/Data/Zones/PathfindingNudge.cs",
+      "source": "BOCCHI.Common/Data/Zones/PathfindingNudge.cs",
+      "gitBlob": "c122707102cfd3c1a8e1e88c9e9aaf7c8e149e29"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Common/Data/Zones/ZoneId.cs",
+      "source": "BOCCHI.Common/Data/Zones/ZoneId.cs",
+      "gitBlob": "7ab1702044508cb0897d296eae19f210969ae037"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Common/Data/SupportJobs/PhantomJobChangeGate.cs",
+      "source": "BOCCHI.Common/Data/SupportJobs/PhantomJobChangeGate.cs",
+      "gitBlob": "b306e00dc5b4c28dd95aa500a50c7048307cdb46"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Treasure/Services/CarrotTracker.cs",
+      "source": "BOCCHI.Treasure/Services/CarrotTracker.cs",
+      "gitBlob": "4dc9a177a6994af524ff1174a46adf689786b0a8"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Treasure/Services/PandoraAutoOpenHold.cs",
+      "source": "BOCCHI.Treasure/Services/PandoraAutoOpenHold.cs",
+      "gitBlob": "d7f610ba7ea3d07985f921645966c8a201ec4124"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Common/Data/Zones/DismountAssist.cs",
+      "source": "BOCCHI.Common/Data/Zones/DismountAssist.cs",
+      "gitBlob": "a7f6cbf8e3bbdaabe272b00bca2af7f977de9baf"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Common/Data/Zones/MountWait.cs",
+      "source": "BOCCHI.Common/Data/Zones/MountWait.cs",
+      "gitBlob": "614c63ea7bee61a8ca96d1ff668834130c1eda76"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Treasure/Services/NinjaHideAssist.cs",
+      "source": "BOCCHI.Treasure/Services/NinjaHideAssist.cs",
+      "gitBlob": "b69ce2490d52327ab67abf6336ed862e73686a6f"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Treasure/Services/KnowledgeThreat.cs",
+      "source": "BOCCHI.Treasure/Services/KnowledgeThreat.cs",
+      "gitBlob": "071c99022cf1c14975245a4779441cc2d550f12d"
+    },
+    {
+      "path": "vendor/bocchi-4.3.0.0/BOCCHI.Common/Data/Zones/Implementations/NorthHorn/NorthHorn.cs",
+      "source": "BOCCHI.Common/Data/Zones/Implementations/NorthHorn/NorthHorn.cs",
+      "gitBlob": "f3b4bc1884a74ee384c3263018318256afbcad62"
+    }
+  ],
+  "ports": [
+    {
+      "source": "BOCCHI.Treasure/Services/CarrotHunterService.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/CarrotHunterService.cs",
+      "patches": [
+        {
+          "before": "            walkVias.Add(new(-904f, 157.8f, 636f));",
+          "after": "            walkVias.Add(new(-904f, 157.8f, 636f));\n            walkVias.Add(new(-899f, 157.8f, 671f)); // Wayne: measured wall opening (map 3.5, 34.9).\n            walkViaIndex = NorthHornCarrotRoute.InitialApproachIndex(\n                BOCCHI.Pathfinding.RuntimeNodeId.FromPosition(authored.Position), authored.Position, player.Position);",
+          "all": false
+        },
+        {
+          "before": "        if (currentLiveCarrotId == null && TryWalkVia(authored))",
+          "after": "        // Wayne: binding a loaded carrot must not bypass the wall opening.\n        if (walkViaIndex < walkVias.Count && TryWalkVia(authored))",
+          "all": false
+        },
+        {
+          "before": "        float distTarget = player.Position.Distance2D(currentTargetPosition);",
+          "after": "        // Wayne: walk hazard checkpoints before allowing an interact transition.\n        if (walkViaIndex < walkVias.Count && TryWalkVia(authored)) return;\n\n        float distTarget = player.Position.Distance2D(currentTargetPosition);",
+          "all": false
+        },
+        {
+          "before": "        if (viaDist <= viaArrival)",
+          "after": "        if (viaDist <= (walkViaIndex == 1 ? 1.5f : viaArrival)\n            && MathF.Abs(player.Position.Y - via.Y) <= 4f)",
+          "all": false
+        },
+        {
+          "before": "            if (player.Position.Distance2D(via) <= 3f)",
+          "after": "            if (player.Position.Distance2D(via) <= (walkViaIndex == 1 ? 1.5f : 3f)\n                && MathF.Abs(player.Position.Y - via.Y) <= 4f)",
+          "all": false
+        },
+        {
+          "before": "        string throttleKey = manual ?",
+          "after": "        // Wayne: wait out dismount/jump/Sprint animation lock before issuing the item.\n        if (!CarrotItemActions.Ready) return false;\n        string throttleKey = manual ?",
+          "all": false
+        },
+        {
+          "before": "        if (player.IsCasting() || conditions[ConditionFlag.Casting])\n        {\n            if (itemUseIssued)",
+          "after": "        if (player.IsCasting() || conditions[ConditionFlag.Casting])\n        {\n            if (itemUseIssued && CarrotItemActions.ItemCastStarted)",
+          "all": false
+        },
+        {
+          "before": "    CarrotLocationSyncService carrotLocations\n",
+          "after": "    CarrotLocationSyncService carrotLocations,\n    ICarrotGameActions gameActions\n",
+          "all": false
+        },
+        {
+          "before": "InventoryItemAssist.",
+          "after": "gameActions.",
+          "all": true
+        },
+        {
+          "before": "if (!CarrotItemActions.Ready)",
+          "after": "if (!gameActions.Ready)",
+          "all": false
+        },
+        {
+          "before": "CarrotItemActions.ItemCastStarted",
+          "after": "gameActions.ItemCastStarted",
+          "all": false
+        },
+        {
+          "before": "DismountAssist.TryDismount(conditions)",
+          "after": "gameActions.TryDismount(conditions)",
+          "all": true
+        },
+        {
+          "before": "    public void Update()\n",
+          "after": "    // Host lifecycle entry points; retain upstream unfinished-pad state.\n    public void SuspendForDeath()\n    {\n        if (!Running) return;\n        wasDown = true;\n        SoftStopWhileUnconscious();\n    }\n\n    public void Recalculate()\n    {\n        if (!Running || Paused) return;\n        SoftStopMovementForPause();\n        RecalculateAndAdvance();\n    }\n\n    public void Update()\n"
+        }
+      ]
+    },
+    {
+      "source": "BOCCHI.Treasure/Services/ICarrotHunter.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/ICarrotHunter.cs",
+      "patches": []
+    },
+    {
+      "source": "BOCCHI.Treasure/Data/Carrot.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/Carrot.cs",
+      "patches": []
+    },
+    {
+      "source": "BOCCHI.Treasure/Hunt/WalkStuckWatch.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/WalkStuckWatch.cs",
+      "patches": []
+    },
+    {
+      "source": "BOCCHI.Treasure/Hunt/EmptyPadConfirm.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/EmptyPadConfirm.cs",
+      "patches": []
+    },
+    {
+      "source": "BOCCHI.Treasure/Hunt/HuntDistances.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/HuntDistances.cs",
+      "patches": []
+    },
+    {
+      "source": "BOCCHI.Treasure/Hunt/NorthHornCarrotRegions.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/NorthHornCarrotRegions.cs",
+      "patches": []
+    },
+    {
+      "source": "BOCCHI.Common/Data/Aethernet/CampReturnSession.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/CampReturnSession.cs",
+      "patches": []
+    },
+    {
+      "source": "BOCCHI.Common/Data/Aethernet/AethernetData.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/AethernetData.cs",
+      "patches": []
+    },
+    {
+      "source": "BOCCHI.Common/Services/InventoryItemAssist.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/InventoryItemAssist.cs",
+      "patches": []
+    },
+    {
+      "source": "BOCCHI.Common/Services/CombatRules.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/CombatRules.cs",
+      "patches": []
+    },
+    {
+      "source": "BOCCHI.Common/Data/Zones/PathfindingNudge.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/PathfindingNudge.cs",
+      "patches": []
+    },
+    {
+      "source": "BOCCHI.Common/Data/Zones/ZoneId.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/ZoneId.cs",
+      "patches": []
+    },
+    {
+      "source": "BOCCHI.Common/Data/SupportJobs/PhantomJobChangeGate.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/PhantomJobChangeGate.cs",
+      "patches": []
+    },
+    {
+      "source": "BOCCHI.Treasure/Services/CarrotTracker.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/CarrotTracker.cs",
+      "patches": []
+    },
+    {
+      "source": "BOCCHI.Treasure/Services/PandoraAutoOpenHold.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/PandoraAutoOpenHold.cs",
+      "patches": []
+    },
+    {
+      "source": "BOCCHI.Common/Data/Zones/DismountAssist.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/DismountAssist.cs",
+      "patches": [
+        {
+          "before": "bool sent = Actions.Dismount.Cast();",
+          "after": "bool sent = NativeActions.Dismount.Cast();",
+          "all": false
+        }
+      ]
+    },
+    {
+      "source": "BOCCHI.Common/Data/Zones/MountWait.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/MountWait.cs",
+      "patches": [
+        {
+          "before": "Ocelot.Actions.Action mount = Actions.Mount(preferredMountId);",
+          "after": "NativeAction mount = NativeActions.Mount(preferredMountId);"
+        },
+        {
+          "before": "Actions.MountRoulette",
+          "after": "NativeActions.MountRoulette",
+          "all": true
+        }
+      ]
+    },
+    {
+      "source": "BOCCHI.Treasure/Services/NinjaHideAssist.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/NinjaHideAssist.cs",
+      "patches": [
+        {
+          "before": "Ocelot.Actions.Action Hide",
+          "after": "NativeAction Hide",
+          "all": false
+        },
+        {
+          "before": "Ocelot.Actions.Action OccultSprint",
+          "after": "NativeAction OccultSprint",
+          "all": false
+        }
+      ]
+    },
+    {
+      "source": "BOCCHI.Treasure/Services/KnowledgeThreat.cs",
+      "target": "BOCCHI/Modules/Carrots/Upstream43/KnowledgeThreat.cs",
+      "patches": [
+        {
+          "before": "(uint)Mob.Haunt",
+          "after": "14901u",
+          "all": false
+        }
+      ]
+    }
+  ],
+  "preserved": [
+    {
+      "path": "BOCCHI/Chains/ReturnChainConfig.cs",
+      "gitBlob": "222083002dcc25346d0d0802d0786a8ff1464ed5"
+    },
+    {
+      "path": "BOCCHI/Commands/BuffCommand.cs",
+      "gitBlob": "c47106e0bb9813507ef34f5319bbdfe33ce78be7"
+    },
+    {
+      "path": "BOCCHI/Commands/ConfigCommand.cs",
+      "gitBlob": "40dabe8b4305a58ef47599597ca3a86ced540d3e"
+    },
+    {
+      "path": "BOCCHI/Commands/MainCommand.cs",
+      "gitBlob": "e7de39f2f7bfc2194473ade5c592c4980b4893be"
+    },
+    {
+      "path": "BOCCHI/Commands/OCHCmdCommand.cs",
+      "gitBlob": "d1e40cca24e1ca2b25ba186001d23a1cf660d862"
+    },
+    {
+      "path": "BOCCHI/Commands/OCHIllegalCommand.cs",
+      "gitBlob": "a2d64feced4020a3cb5290e913eea32be940f953"
+    },
+    {
+      "path": "BOCCHI/Commands/OCHMobFarmerCommand.cs",
+      "gitBlob": "a8288fa14fa7381223325cfee6ff189d6a5f151e"
+    },
+    {
+      "path": "BOCCHI/Commands/TeleportCommand.cs",
+      "gitBlob": "487df507c4d62a98bd8fd5356bda3f1afd4758c3"
+    },
+    {
+      "path": "BOCCHI/Commands/TreasureHuntCommand.cs",
+      "gitBlob": "bcda139d0468131185bc8157a33475f7f150f961"
+    },
+    {
+      "path": "BOCCHI/Config.cs",
+      "gitBlob": "be2a3a5171f62d142c135a53b57cbf7d7e26f315"
+    },
+    {
+      "path": "BOCCHI/Modules/AggroRange/AggroRangeConfig.cs",
+      "gitBlob": "aa711abb2f400c0e828596d55d587cd29a90796a"
+    },
+    {
+      "path": "BOCCHI/Modules/Automator/AutomatorConfig.cs",
+      "gitBlob": "45619808c7870faeb22dd53d2998bdbceff3ce58"
+    },
+    {
+      "path": "BOCCHI/Modules/Buff/BuffConfig.cs",
+      "gitBlob": "f85c75178b94bfff3f41bada473a68eb8e414d11"
+    },
+    {
+      "path": "BOCCHI/Modules/Carrots/CarrotHunt.cs",
+      "gitBlob": "d0dc651a8abe04db4a656c9fdfdd2d81661f0c96"
+    },
+    {
+      "path": "BOCCHI/Modules/Carrots/CarrotsConfig.cs",
+      "gitBlob": "832c3f4a338fa1ecc409f1272b0604ab2620f5e9"
+    },
+    {
+      "path": "BOCCHI/Modules/CeCrowdsource/CeCrowdsourceConfig.cs",
+      "gitBlob": "69987cf717f9f3d82ba075f372abe74e52bd53ac"
+    },
+    {
+      "path": "BOCCHI/Modules/CriticalEncounters/CriticalEncountersConfig.cs",
+      "gitBlob": "2530e9299034d0e0a0f219686e79e185a94bae67"
+    },
+    {
+      "path": "BOCCHI/Modules/Currency/CurrencyConfig.cs",
+      "gitBlob": "8891f362cb0c03e3d7ddef7d8f067aa317c513cb"
+    },
+    {
+      "path": "BOCCHI/Modules/Data/DataConfig.cs",
+      "gitBlob": "edba10c73a33fd71123bae107f17b6ded7f65d14"
+    },
+    {
+      "path": "BOCCHI/Modules/EventDrop/EventDropConfig.cs",
+      "gitBlob": "58a73c1e15c1952b738784ef08d17327122f60d5"
+    },
+    {
+      "path": "BOCCHI/Modules/Exp/ExpConfig.cs",
+      "gitBlob": "91491848a42918253589589051f1148ddd25caaa"
+    },
+    {
+      "path": "BOCCHI/Modules/Fates/FatesConfig.cs",
+      "gitBlob": "aa5c424eb22ba723aebd0d9bb24351848d37e6cf"
+    },
+    {
+      "path": "BOCCHI/Modules/ForkedTower/ForkedTowerConfig.cs",
+      "gitBlob": "30d395d5715fd62612061a6baf07b73852373d3a"
+    },
+    {
+      "path": "BOCCHI/Modules/MobFarmer/MobFarmerConfig.cs",
+      "gitBlob": "e4b39673bbb9fae1cc7ca55ed460a58f4ace5adf"
+    },
+    {
+      "path": "BOCCHI/Modules/Mount/MountConfig.cs",
+      "gitBlob": "0dfd681ec7beb3f08cdd2a353e73b3d9fd1b8d3a"
+    },
+    {
+      "path": "BOCCHI/Modules/Pathfinder/PathfinderConfig.cs",
+      "gitBlob": "541cd16a671e0c1112ddbda219f739f100fe8061"
+    },
+    {
+      "path": "BOCCHI/Modules/StateManager/StateManagerConfig.cs",
+      "gitBlob": "8b8b91cb26d55e70ea1b18945fcd5f9621cb755d"
+    },
+    {
+      "path": "BOCCHI/Modules/Teleporter/TeleporterConfig.cs",
+      "gitBlob": "a5fffea81bf11666c06db681130583233e3dd0f2"
+    },
+    {
+      "path": "BOCCHI/Modules/Treasure/TreasureConfig.cs",
+      "gitBlob": "f7f4bdb37e35e31a9c08b470f00c9e3a9fccb6f3"
+    },
+    {
+      "path": "BOCCHI/Modules/WindowManager/WindowManagerConfig.cs",
+      "gitBlob": "4cf0d795635338065332e8272ba6e2bd2e96a7cb"
+    },
+    {
+      "path": "BOCCHI/Pathfinding/Hunter.cs",
+      "gitBlob": "ed07bb7de8f824efefc820bf92f99b6c56ae3a94"
+    }
+  ]
+}
