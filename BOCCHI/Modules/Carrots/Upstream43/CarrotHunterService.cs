@@ -913,16 +913,7 @@ public sealed class CarrotHunterService
             return;
         }
 
-        unsafe
-        {
-            GameObject* gameObject = (GameObject*)(void*)bunny.Address;
-            if (!gameObject->GetIsTargetable())
-            {
-                return;
-            }
-
-            TargetSystem.Instance()->InteractWithObject(gameObject, false);
-        }
+        gameActions.Interact(bunny);
     }
 
     private bool TryBeginNextAuthored()

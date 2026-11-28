@@ -1,10 +1,10 @@
 """Verify the complete active upstream engine, all documented adaptations and old settings identity."""
-import hashlib, json, re
+import hashlib, json, re, subprocess
 from pathlib import Path
 root=Path(__file__).resolve().parents[2]
 manifest=json.loads((root/'vendor/bocchi-4.3.0.0/port.json').read_text(encoding='utf-8'))
 def blob(path):
-    data=(root/path).read_bytes()
+    data=subprocess.check_output(['git','show','HEAD:'+path], cwd=root)
     return hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
 for entry in manifest['files']+manifest['preserved']:
     assert blob(entry['path'])==entry['gitBlob'], f"Source/config identity changed: {entry['path']}"

@@ -178,6 +178,10 @@
         {
           "before": "    public void Update()\n",
           "after": "    // Host lifecycle entry points; retain upstream unfinished-pad state.\n    public void SuspendForDeath()\n    {\n        if (!Running) return;\n        wasDown = true;\n        SoftStopWhileUnconscious();\n    }\n\n    public void Recalculate()\n    {\n        if (!Running || Paused) return;\n        SoftStopMovementForPause();\n        RecalculateAndAdvance();\n    }\n\n    public void Update()\n"
+        },
+        {
+          "before": "        unsafe\n        {\n            GameObject* gameObject = (GameObject*)(void*)bunny.Address;\n            if (!gameObject->GetIsTargetable())\n            {\n                return;\n            }\n\n            TargetSystem.Instance()->InteractWithObject(gameObject, false);\n        }",
+          "after": "        gameActions.Interact(bunny);"
         }
       ]
     },

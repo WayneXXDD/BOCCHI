@@ -76,7 +76,7 @@ public static class HostExtensions
 {
     public static float Distance2D(this Vector3 a, Vector3 b) => Vector2.Distance(new(a.X, a.Z), new(b.X, b.Z));
     public static float Distance(this Vector3 a, Vector3 b) => Vector3.Distance(a, b);
-    public static bool Has(this IEnumerable<Dalamud.Game.ClientState.Statuses.Status> statuses, uint id) => statuses.Any(s => s.StatusId == id);
+    public static bool Has(this IEnumerable<Dalamud.Game.ClientState.Statuses.Status> statuses, uint id) => statuses?.Any(s => s.StatusId == id) == true;
     public static bool IsTargetingPlayer(this IBattleNpc battle, IPlayerCharacter player) =>
         battle.TargetObjectId == player.GameObjectId || battle.TargetObjectId == player.EntityId;
 }
@@ -122,11 +122,12 @@ public sealed class LegacyZone(ZoneId id) : IZone
 }
 
 // Local authored + verified runtime observations. No new remote upload is enabled by this port.
-public sealed class CarrotLocationSyncService
+public sealed class CarrotLocationSyncService(IReadOnlyList<CarrotData>? suppliedPads = null)
 {
     private readonly Dictionary<ushort, List<CarrotData>> pads = [];
     public IReadOnlyList<CarrotData> GetHuntPads(IZone zone)
     {
+        if (suppliedPads != null) return suppliedPads;
         if (pads.TryGetValue(zone.TerritoryType, out var result)) return result;
         result = zone.GetCarrotData();
         if (zone.ZoneId == ZoneId.NorthHorn)
