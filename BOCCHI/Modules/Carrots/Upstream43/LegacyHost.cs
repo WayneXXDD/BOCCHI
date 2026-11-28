@@ -41,7 +41,7 @@ public static class BocchiChat
 public sealed class TreasureConfig(Config legacy)
 {
     public bool DrawLineToCarrots => legacy.CarrotsConfig.DrawLineToCarrots;
-    public bool CarrotHuntScoutWithoutItem => legacy.CarrotsConfig.ShouldScoutWithoutCarrots;
+    public bool CarrotHuntScoutWithoutItem => legacy.CarrotsConfig.ScoutWithoutCarrots;
     public bool LoopCarrotHunt => legacy.CarrotsConfig.RepeatCarrotHunt;
     public bool ReturnToBaseCampAfterHunt => legacy.TreasureConfig.ReturnToBaseCampAfterHunt;
     public bool UseNinjaHideOnDangerousRoutes => legacy.TreasureConfig.UseNinjaHideOnDangerousRoutes;

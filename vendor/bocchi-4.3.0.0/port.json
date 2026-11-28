@@ -190,6 +190,30 @@
         {
           "before": "    private void CancelTravelForLocalCarrot()\n    {\n",
           "after": "    private void CancelTravelForLocalCarrot()\n    {\n        chainManager.CancelWhere(name => name.StartsWith(\"CarrotHunt\", StringComparison.Ordinal));\n"
+        },
+        {
+          "before": "    private bool StillThreatenedForRemount() =>\n        ninjaHideRouteGate",
+          "after": "    private bool StillThreatenedForRemount() =>\n        treasureConfig.UseNinjaHideOnDangerousRoutes && ninjaHideRouteGate"
+        },
+        {
+          "before": "    private readonly EmptyPadConfirm emptyPadConfirm = new();",
+          "after": "    private readonly EmptyPadConfirm emptyPadConfirm = new();\n    private readonly CarrotTravelProgress travelProgress = new();\n    private long? combatEndedAt;"
+        },
+        {
+          "before": "    private void MaybeMount(Vector3 destination)\n    {",
+          "after": "    private void MaybeMount(Vector3 destination)\n    {\n        if (CarrotTravelProgress.DelayRemount(combatEndedAt, Environment.TickCount64,\n                player.Position.Distance2D(destination))) return;"
+        },
+        {
+          "before": "    private bool TryRecoverFromStuckWalk(int authoredId, float distance)\n    {",
+          "after": "    private bool TryRecoverFromStuckWalk(int authoredId, float distance)\n    {\n        // Keep actual movement on a valid detour from being mistaken for a stall.\n        if (vnav.IsPathfinding() || travelProgress.Observe(player.Position, vnav.IsRunning()))\n        {\n            farStuckWatch.RestartProgress();\n            return false;\n        }\n"
+        },
+        {
+          "before": "    private void ResetFarStuckWatch() => farStuckWatch.Reset();",
+          "after": "    private void ResetFarStuckWatch()\n    {\n        farStuckWatch.Reset();\n        travelProgress.Reset();\n    }"
+        },
+        {
+          "before": "    public void Recalculate()\n",
+          "after": "    public void ResumeAfterCombat()\n    {\n        combatEndedAt = Environment.TickCount64;\n        Resume();\n    }\n\n    public void Recalculate()\n"
         }
       ]
     },

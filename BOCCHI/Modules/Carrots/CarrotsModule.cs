@@ -100,6 +100,12 @@ public class CarrotsModule(Plugin plugin, Config config) : Module(plugin, config
 
     public override void OnTerritoryChanged(uint id)
     {
+        // In-zone Return/aethernet reloads must not discard the upstream travel phase.
+        if (id == BOCCHI.Data.ZoneData.NORTHHORN && fullHunter?.Core.Running == true)
+        {
+            tracker.Reset();
+            return;
+        }
         StopHunt();
         tracker.Reset();
     }

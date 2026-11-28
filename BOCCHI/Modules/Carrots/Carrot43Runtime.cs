@@ -57,6 +57,7 @@ public sealed class Carrot43Runtime
     public void Tick()
     {
         PhantomJobChangeGate.Track(Svc.Condition[ConditionFlag.InCombat]);
+        BOCCHI.Pathfinding.StuckJumpRecovery.SetCarrotNavigation(Core.Running && !Core.Paused);
         navigation.Tick();
         if (navigation.Failed) { Stop(); return; }
         var now = Environment.TickCount64;
@@ -79,7 +80,7 @@ public sealed class Carrot43Runtime
             if (!inCombat)
             {
                 ReleaseDefense();
-                Core.Resume(); // Upstream resumes the same leg, not a fresh full tour.
+                Core.ResumeAfterCombat(); // Upstream resumes the same leg, not a fresh full tour.
                 return false;
             }
             navigation.Stop();
@@ -141,6 +142,7 @@ public sealed class Carrot43Runtime
     public void Stop()
     {
         ReleaseDefense(); outrun.Reset(); Core.OnStop();
+        BOCCHI.Pathfinding.StuckJumpRecovery.SetCarrotNavigation(false);
     }
     public void Draw()
     {

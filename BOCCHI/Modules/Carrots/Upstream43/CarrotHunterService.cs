@@ -67,6 +67,8 @@ public sealed class CarrotHunterService
         MaxEscalations: 2));
 
     private readonly EmptyPadConfirm emptyPadConfirm = new();
+    private readonly CarrotTravelProgress travelProgress = new();
+    private long? combatEndedAt;
 
     private readonly CampReturnSession campReturn = new("CarrotHunt::Return");
 
@@ -238,6 +240,12 @@ public sealed class CarrotHunterService
         if (!Running) return;
         wasDown = true;
         SoftStopWhileUnconscious();
+    }
+
+    public void ResumeAfterCombat()
+    {
+        combatEndedAt = Environment.TickCount64;
+        Resume();
     }
 
     public void Recalculate()
@@ -1766,6 +1774,8 @@ public sealed class CarrotHunterService
 
     private void MaybeMount(Vector3 destination)
     {
+        if (CarrotTravelProgress.DelayRemount(combatEndedAt, Environment.TickCount64,
+                player.Position.Distance2D(destination))) return;
         if (ninjaHideRequired)
         {
             return;
@@ -1865,7 +1875,7 @@ public sealed class CarrotHunterService
     }
 
     private bool StillThreatenedForRemount() =>
-        ninjaHideRouteGate.ShouldKeepStealthForThreats(
+        treasureConfig.UseNinjaHideOnDangerousRoutes && ninjaHideRouteGate.ShouldKeepStealthForThreats(
             objects,
             player.Position,
             treasureConfig.KnowledgeHideOffset,
@@ -1894,6 +1904,13 @@ public sealed class CarrotHunterService
 
     private bool TryRecoverFromStuckWalk(int authoredId, float distance)
     {
+        // Keep actual movement on a valid detour from being mistaken for a stall.
+        if (vnav.IsPathfinding() || travelProgress.Observe(player.Position, vnav.IsRunning()))
+        {
+            farStuckWatch.RestartProgress();
+            return false;
+        }
+
         if (distance <= HuntDistances.StuckNearRadius)
         {
             ResetFarStuckWatch();
@@ -1948,7 +1965,11 @@ public sealed class CarrotHunterService
         vnav.PathfindAndMoveCloseTo(nudge, false, 1.5f);
     }
 
-    private void ResetFarStuckWatch() => farStuckWatch.Reset();
+    private void ResetFarStuckWatch()
+    {
+        farStuckWatch.Reset();
+        travelProgress.Reset();
+    }
 
     private bool MaybeDismountNear(float distance)
     {
