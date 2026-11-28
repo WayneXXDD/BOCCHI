@@ -206,7 +206,8 @@ public sealed class Carrot43Runtime
         public void MoveTo(System.Numerics.Vector3 destination) =>
             owner.navigation.PathfindAndMoveCloseTo(destination, false, 2f);
         public System.Numerics.Vector3? FindEscapeExtension(System.Numerics.Vector3 position,
-            System.Collections.Generic.IReadOnlyList<System.Numerics.Vector3> attackers, System.Numerics.Vector3 lastDanger)
+            System.Collections.Generic.IReadOnlyList<System.Numerics.Vector3> attackers, System.Numerics.Vector3 lastDanger,
+            System.Collections.Generic.IReadOnlyList<System.Numerics.Vector3> blocked)
         {
             var threat = attackers.Count > 0
                 ? attackers.OrderBy(p => System.Numerics.Vector3.DistanceSquared(position,p)).First() : lastDanger;
@@ -227,6 +228,7 @@ public sealed class Carrot43Runtime
                     var projected = query.InvokeFunc(position+heading*45f, 10f, 8f);
                     if (projected is not { } point || MathF.Abs(point.Y-position.Y)>10f
                         || System.Numerics.Vector3.DistanceSquared(point,position)<225f) continue;
+                    if (blocked.Any(p => System.Numerics.Vector3.DistanceSquared(point,p)<100f)) continue;
                     float clearance = attackers.Count > 0
                         ? attackers.Min(p => System.Numerics.Vector3.DistanceSquared(p,point))
                         : System.Numerics.Vector3.DistanceSquared(threat,point);

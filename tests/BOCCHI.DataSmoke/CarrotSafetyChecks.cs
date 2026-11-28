@@ -22,7 +22,8 @@ public static class CarrotSafetyChecks
         public bool NavigationBusy => Busy;
         public bool NavigationReady => Ready;
         public void MoveTo(Vector3 p) { Moves.Add(p); Busy = true; }
-        public Vector3? FindEscapeExtension(Vector3 position, IReadOnlyList<Vector3> attackers, Vector3 danger) => Extension;
+        public Vector3? FindEscapeExtension(Vector3 position, IReadOnlyList<Vector3> attackers, Vector3 danger, IReadOnlyList<Vector3> blocked) =>
+            Extension is { } p && !blocked.Contains(p) ? p : null;
         public void SuppressCombat() => Suppressions++;
         public void Sprint() => Sprints++;
         public bool RequestDeathReturn() { Requests++; return AllowReturn; }

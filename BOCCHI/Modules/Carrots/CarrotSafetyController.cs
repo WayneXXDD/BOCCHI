@@ -20,7 +20,7 @@ public interface ICarrotSafetyHost
     bool NavigationBusy { get; }
     bool NavigationReady { get; }
     void MoveTo(Vector3 destination);
-    Vector3? FindEscapeExtension(Vector3 position, IReadOnlyList<Vector3> attackers, Vector3 lastDanger);
+    Vector3? FindEscapeExtension(Vector3 position, IReadOnlyList<Vector3> attackers, Vector3 lastDanger, IReadOnlyList<Vector3> blocked);
     void SuppressCombat();
     void Sprint();
     bool RequestDeathReturn();
@@ -34,6 +34,7 @@ public sealed class CarrotSafetyController(ICarrotSafetyHost host, Func<long>? c
     private readonly Func<long> now = clock ?? (() => Environment.TickCount64);
     private readonly List<Vector3> trail = [];
     private readonly Queue<Vector3> retreat = [];
+    private readonly List<Vector3> blocked = [];
     private Vector3? target, progressPosition, lastPosition;
     private Vector3? danger;
     private long lastProgress, nextPath, nextCombat, nextSprint, retryReturn;
@@ -180,7 +181,7 @@ public sealed class CarrotSafetyController(ICarrotSafetyHost host, Func<long>? c
         var previous = trail.Where(p => Vector3.Distance(f.Position,p) > 5f).Select(p => (Vector3?)p).LastOrDefault();
         if (f.Attackers.Count > 0 && previous is { } prior
             && Vector3.Dot(prior-f.Position, f.Position-(danger ?? f.Position)) < 0
-            && host.FindEscapeExtension(f.Position, f.Attackers, danger ?? f.Position) is { } away)
+            && host.FindEscapeExtension(f.Position, f.Attackers, danger ?? f.Position, blocked) is { } away)
         {
             retreat.Enqueue(away);
             return;
@@ -213,7 +214,7 @@ public sealed class CarrotSafetyController(ICarrotSafetyHost host, Func<long>? c
                 if (time < nextPath) return;
                 nextPath = time + 2000;
                 // Still chased: extend onto a navmesh point away from current attackers.
-                if (host.FindEscapeExtension(f.Position, f.Attackers, danger ?? f.Position) is { } extension
+                if (host.FindEscapeExtension(f.Position, f.Attackers, danger ?? f.Position, blocked) is { } extension
                     && Vector3.Distance(f.Position, extension) > 10f)
                     retreat.Enqueue(extension);
                 else return;
@@ -231,6 +232,8 @@ public sealed class CarrotSafetyController(ICarrotSafetyHost host, Func<long>? c
             lastProgress = time; nextPath = time + 500;
             if (++blockedAttempts >= 2)
             {
+                blocked.Add(target!.Value);
+                if (blocked.Count > 12) blocked.RemoveAt(0);
                 target = null; blockedAttempts = 0;
                 host.Log("Carrot hunt: retreat waypoint blocked; trying the next recorded point/camp route.");
             }
@@ -258,7 +261,7 @@ public sealed class CarrotSafetyController(ICarrotSafetyHost host, Func<long>? c
         ownsPause = wasDead = manualDeathPause = false;
         deadSince = settledSince = null;
         target = progressPosition = lastPosition = danger = null;
-        trail.Clear(); retreat.Clear();
+        trail.Clear(); retreat.Clear(); blocked.Clear();
         retryReturn = ReturnConfirmationUntil = 0;
         Phase = CarrotSafetyPhase.Idle;
     }
