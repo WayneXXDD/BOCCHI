@@ -35,7 +35,8 @@ for assembly in assemblies:
     relevant=[name for name in types if re.search(r'carrot|hunt|route|pathfind|zone|aethernet|mountwait|dismount|defence|defense',name,re.I)]
     print('@@RELEVANT_TYPES@@',json.dumps({'assembly':assembly.name,'types':relevant}))
     for name in types:
-        if '<' in name or '+' in name or 'Anonymous' in name: continue
+        if '<' in name or '+' in name or 'Anonymous' in name or '.DevTools.' in name: continue
+        if any(name.startswith(parent+'.') for parent in types if parent != name): continue
         if ('carrot' in name.lower()
             or re.search(r'\.(HuntRoutePlanner|HuntRouteOptimizer|RouteOptimizer|RouteOptimization|HuntSelfDefenceService|WalkStuckWatch|EmptyPadConfirm|TreasureConfig|NorthHorn|SouthHorn|MountWait|DismountAssist|InventoryItemAssist|TreasurePathing|CampReturnSession)$',name)):
             targets.append((assembly,name))
