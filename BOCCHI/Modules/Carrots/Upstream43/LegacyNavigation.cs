@@ -85,7 +85,9 @@ public interface IChainManager
 public sealed class LegacyChainManager
     : IChainManager
 {
-    private readonly ChainQueue queue = ChainManager.Get("BOCCHI##Carrot43");
+    // Ocelot removes empty queues after idle time. Resolve the registered queue
+    // at each submission/cancellation, like Plugin.Chain and Hunter.StepProcessor.
+    private ChainQueue Queue => ChainManager.Get("BOCCHI##Carrot43");
     private readonly List<Work> pending = [];
     private sealed class Work(ChainPlan plan)
     {
@@ -97,7 +99,7 @@ public sealed class LegacyChainManager
     {
         var work = new Work(plan);
         pending.Add(work);
-        queue.Submit(() =>
+        Queue.Submit(() =>
         {
             try
             {
@@ -116,6 +118,7 @@ public sealed class LegacyChainManager
                     factory = recipe.Factory(); succeeded = () => recipe.Succeeded;
                 }
                 else throw new InvalidOperationException("Carrot travel plan is empty.");
+                Svc.Log.Info($"Carrot hunt: starting travel {plan.Name}.");
                 // The existing host handles Global Return confirmation and Lifestream IPC.
                 return factory().OnFinally(() => Finish(work, !work.Cancelled && succeeded()));
             }
@@ -139,7 +142,7 @@ public sealed class LegacyChainManager
         if (selected.Length == 0) return;
         foreach (var work in selected) work.Cancelled = true;
         // Only carrot-owned travel is ever enqueued here.
-        queue.Abort();
+        Queue.Abort();
         foreach (var work in selected) Finish(work, false);
     }
 }

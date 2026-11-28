@@ -3374,6 +3374,7 @@ CarrotScopeChecks.Run();
 CarrotCombatChecks.Run();
 CarrotUseChecks.Run();
 Carrot43Checks.Run();
+CarrotQueueChecks.Run();
 Console.WriteLine("BOCCHI 7.55 North Horn data, lifecycle, config, translation, routing, precompute, and vnavmesh availability smoke tests passed.");
 }
 catch (Exception exception)

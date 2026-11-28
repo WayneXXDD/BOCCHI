@@ -1,8 +1,15 @@
+# 3.6.4.1
+
+- 修正北島按下 Start Hunt 後停在 Teleporting、沒有繼續離開營地的問題：Ocelot 1.1.5 會清除閒置的空佇列，3.6.4.0 長期持有的佇列因此失去更新。
+- 胡蘿蔔專用傳送／回城流程比照既有 Plugin.Chain 與 Hunter.StepProcessor，在提交或取消時重新取得框架中有效的同名佇列；不修改 Ocelot 或其他模式的排程。
+- 新增實際 Ocelot ChainManager 閒置回收測試，涵蓋等待後開始、兩段行程之間再次回收、取消傳送與不影響其他佇列。
+- 新增傳送／回城實際開始執行的日誌，以區別已排入與真正開始。設定模型、指令及其他功能不變。
+
 # 3.6.4.0
 
 - 北島胡蘿蔔真正接上原版 BOCCHI 4.3.0.0 的完整 CarrotHunterService，不再由舊版 Hunter 的北島片段替代。
 - 保留完整八階段流程：分區最近鄰巡路、回城／晶點成本選擇、現場點位綁定、空點確認、道具施放確認與三次重試、兔箱等待及互動、同點雙生、循環、暫停續跑及復活重排。
-- 一併移植原版 WalkStuckWatch、EmptyPadConfirm、NorthHornCarrotRegions、HuntDistances、CampReturnSession、NinjaHideAssist／威脅判定、上下坐騎及背包道具輔助；晶點和 25 個胡蘿蔔資料同樣固定至原版 commit 5fd7e13。
+- 一併移植原版 CarrotPadCatalog 點位修正／去重、WalkStuckWatch、EmptyPadConfirm、NorthHornCarrotRegions、HuntDistances、CampReturnSession、NinjaHideAssist／威脅判定、上下坐騎及背包道具輔助；晶點和 25 個胡蘿蔔資料同樣固定至原版 commit 5fd7e13。
 - 保留使用者實測的牆邊入口（地圖 3.5、34.9）、同樓層抵達判定，以及下坐騎／跳躍／衝刺動作鎖結束後才使用 Fortune Carrot。現場胡蘿蔔載入後不會跳過入口。
 - 框架相容層沿用本分支的 Ocelot 1.1.5、Global Return 確認、Lifestream、BossMod/BMR/PromeRotation 與已驗證本機點位快取。原版反擊流程的十秒脫離追擊寬限保留；沒有新增遠端座標上傳或更換 4.x 設定介面。
 - 保持 assembly、InternalName、BOCCHI.Config、全部既有設定模型、設定遷移與指令不變；所有設定由原物件直接讀取，不轉存另一份設定。南島胡蘿蔔及其他功能仍走既有流程。

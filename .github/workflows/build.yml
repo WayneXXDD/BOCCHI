@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, carrot-43-port]
-    paths: ['BOCCHI/**', 'Data/**', 'Translations/**', 'assets/**', 'tests/**', 'CHANGELOG.md', 'README.md', 'LICENSE.md', '.github/workflows/build.yml', '.github/scripts/**']
+    paths: ['BOCCHI/**', 'Data/**', 'Translations/**', 'assets/**', 'tests/**', 'vendor/**', 'CHANGELOG.md', 'README.md', 'LICENSE.md', '.github/workflows/build.yml', '.github/scripts/**']
 permissions:
   contents: write
 concurrency:
