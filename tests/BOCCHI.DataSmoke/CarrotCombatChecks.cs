@@ -77,6 +77,27 @@ public static class CarrotCombatChecks
             Check(!Tick(hunt) && hunt.DefenseTicks==0 && hunt.IsPaused,
                 "A manually paused hunt must not start fighting or automatically resume.");
 
+            inCombat=true;
+            hunt=TestHunt.Create(planned:true);
+            var originalPlanner=hunt.Planner;
+            var originalOrder=hunt.Walks.ToArray();
+            Tick(hunt);
+            inCombat=false;
+            Tick(hunt);
+            Check(hunt.IsRunning && ReferenceEquals(hunt.Planner,originalPlanner)
+                  && hunt.Index==1 && hunt.Walks.SequenceEqual(originalOrder),
+                "Combat resume must restore the current walking node and original order without rebuilding the tour.");
+            var transit=typeof(CarrotHunt).GetMethod("ShouldUseInitialTransit",Fields)!;
+            Check(transit.Invoke(hunt,new object[]{3u}) is false
+                  && transit.Invoke(hunt,new object[]{2u}) is true,
+                "Resume must not repeat Return/teleport for an already-started walking leg; later nodes keep normal planning.");
+            inCombat=true;
+            Tick(hunt);
+            Check(hunt.PauseForDeath(),"Death after a preserved walk must still pause.");
+            hunt.Resume();
+            Check(hunt.Planner==null && hunt.Remaining.SequenceEqual(new uint[]{3,2}),
+                "Resurrection must discard the old walking snapshot and replan unfinished nodes from the new location.");
+
             territory=1252;
             hunt=TestHunt.Create();
             Check(!Tick(hunt) && hunt.IsRunning && hunt.DefenseTicks==0,
@@ -129,13 +150,18 @@ public static class CarrotCombatChecks
         private TestHunt():base(null!) { }
         public int DefenseTicks,Teardowns,Releases;
         private bool owned;
-        public static TestHunt Create()
+        public static TestHunt Create(bool planned=false)
         {
             var hunt=(TestHunt)RuntimeHelpers.GetUninitializedObject(typeof(TestHunt));
             hunt.running=true;
             hunt.stopwatch=Stopwatch.StartNew();
             hunt.Steps=[PathfinderStep.WalkToDestination(1),PathfinderStep.WalkToDestination(2),PathfinderStep.WalkToDestination(3)];
             hunt.stepIndex=1;
+            if(planned)
+            {
+                hunt.Steps=[PathfinderStep.WalkToDestination(9),PathfinderStep.WalkToDestination(3),PathfinderStep.WalkToDestination(2)];
+                hunt.pathfinder=new StablePathfinder();
+            }
             typeof(CarrotHunt).GetField("navigationRecovery",Fields)!.SetValue(hunt,
                 new CarrotNavigationRecovery(_=>{},error=>throw error));
             foreach(var name in new[]{"dynamicallyPlannedNodes","recoveredNodeAethernets"})
@@ -145,10 +171,22 @@ public static class CarrotCombatChecks
             }
             return hunt;
         }
+        public int Index => stepIndex;
+        public IPathfinder? Planner => pathfinder;
+        public IEnumerable<uint> Walks => Steps.Select(step=>step.NodeId);
         public IReadOnlyCollection<uint> Remaining =>
             (IReadOnlyCollection<uint>?)typeof(Hunter).GetField("resumeNodeIds",Fields)!.GetValue(this) ?? Array.Empty<uint>();
         protected override void UpdateCombatDefense() { DefenseTicks++; owned=true; }
         public override void ReleaseCombatDefense() { if(owned) { Releases++; owned=false; } }
         protected override void Teardown() { Teardowns++; running=false; pathfinder=null; Steps.Clear(); stepIndex=0; }
     }
+    private sealed class StablePathfinder : IPathfinder
+    {
+        public PathfinderState State => PathfinderState.PathfindingDone;
+        public IReadOnlyCollection<uint> KnownNodeIds => new uint[]{9,3,2};
+        public bool TryGetNodePosition(uint nodeId,out Vector3 position) { position=new(nodeId*10,0,0); return true; }
+        public System.Threading.Tasks.Task<List<PathfinderStep>> FindPath(Vector3 start,List<uint> nodes) =>
+            throw new InvalidOperationException("A preserved combat route must not be recomputed.");
+    }
+
 }

@@ -135,6 +135,8 @@ public abstract class Hunter
 
     private bool interactionPending;
 
+    protected bool IsNodeInteractionPending => interactionPending;
+
     private uint? interactionNodeId;
 
     private int interactionStepIndex = -1;

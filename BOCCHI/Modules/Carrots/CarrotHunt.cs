@@ -43,6 +43,8 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
     private bool missingNorthHornNodeWarningShown;
 
 
+    private readonly CarrotTravelProgress travelProgress = new();
+
     private readonly CarrotWalkStuckWatch northWatch = new(new(
         TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(18), 2));
     private readonly CarrotNavigationRecovery navigationRecovery = new(
@@ -64,6 +66,10 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
     private AiType? defenseAi;
     private bool defenseRotationStarted;
     private long nextDefenseTick;
+    private sealed record CombatRouteSnapshot(List<PathfinderStep> Steps, int Index, IPathfinder Pathfinder, uint Node);
+    private CombatRouteSnapshot? combatRoute;
+    private uint? resumeWithoutTransitNode;
+    private long? combatEndedAt;
 
     public bool IsCombatDefenseRunning => IsPaused && PauseReason == CombatPauseReason;
 
@@ -72,6 +78,9 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
     protected override void OnStarted()
     {
         navigationRecovery.ResetFailure();
+        combatRoute = null;
+        resumeWithoutTransitNode = null;
+        combatEndedAt = null;
     }
 
     public override void Update()
@@ -107,6 +116,8 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         if (TryChangePauseReason(CombatPauseReason, DeathPauseReason))
         {
             ReleaseCombatDefense();
+            combatRoute = null;
+            resumeWithoutTransitNode = null;
             resumeAfterDeath = true;
             return true;
         }
@@ -149,10 +160,15 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         {
             // Pause aborts only this hunt's travel/interaction chains and
             // retains unfinished pads. Navigation stays owned by CarrotsModule.
+            var saved = ActiveNodeId is { } node && pathfinder?.State == PathfinderState.PathfindingDone
+                && !IsNodeInteractionPending
+                ? new CombatRouteSnapshot(Steps.ToList(), stepIndex, pathfinder, node) : null;
             if (!Pause(CombatPauseReason)) return false;
+            combatRoute = saved;
         }
         if (!IsCombatDefenseRunning)
         {
+            combatRoute = null;
             ReleaseCombatDefense();
             return false;
         }
@@ -163,7 +179,19 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         }
         ReleaseCombatDefense();
         if (navigationRecovery.IsDraining) return true;
-        Resume(); // Replan unfinished pads from where combat actually ended.
+        var savedRoute = combatRoute;
+        if (Resume() && savedRoute != null)
+        {
+            // Retain the original node and remaining order. Start()/Pause()
+            // cleared the generic transit cache, so do not teleport again for
+            // the walking leg that was already in progress.
+            Steps = savedRoute.Steps;
+            stepIndex = savedRoute.Index;
+            pathfinder = savedRoute.Pathfinder;
+            resumeWithoutTransitNode = savedRoute.Node;
+            combatEndedAt = Environment.TickCount64;
+            Svc.Log.Info($"Carrot hunt: continuing the original route at node {savedRoute.Node} after combat.");
+        }
         return false;
     }
 
@@ -241,6 +269,7 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         nextNorthRequest = DateTime.MinValue;
         nudgeUntil = DateTime.MinValue;
         northWatch.Reset();
+        travelProgress?.Reset();
         StuckJumpRecovery.SetCarrotNavigation(false);
     }
 
@@ -307,7 +336,16 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
             nextNorthRequest = nudgeUntil;
             return false;
         }
-        if (now < nudgeUntil) return false;
+        if (now < nudgeUntil) { travelProgress.Reset(); return false; }
+        bool pathfinding = vnav.IsPathfinding();
+        bool moving = NavigationActivityState.IsActive(vnav.IsRunning(), vnav.IsSimpleMoveInProgress(), pathfinding);
+        if (pathfinding)
+        {
+            northWatch.RestartProgress(now);
+            travelProgress.Reset();
+            return false;
+        }
+        if (travelProgress.Observe(Player.Position, moving)) northWatch.RestartProgress(now);
         var watchKey = (long)nodeId + (target == destination ? 0L : (long)(approachViaIndex + 1) << 32);
         var recovery = northWatch.Tick(watchKey, Vector3.Distance(Player.Position, target), now);
         if (recovery == CarrotWalkStuckWatch.Action.GiveUp)
@@ -345,7 +383,7 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
             Svc.Log.Info($"Carrot hunt: recalculating the North Horn segment to node {nodeId}.");
         }
 
-        if (!navigationRecovery.IsDraining && !NavigationActivityState.IsActive(vnav.IsRunning(), vnav.IsSimpleMoveInProgress(), vnav.IsPathfinding())
+        if (!navigationRecovery.IsDraining && !moving
             && now >= nextNorthRequest && shortPathRequests < 3)
         {
             // The opt-in handler bypasses the legacy handler below, so keep its mount-before-move gate.
@@ -374,6 +412,24 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         var navigation = vnav;
         AggroAvoidanceNavigation.Stop(navigation);
         navigationRecovery.Stop(navigation);
+    }
+
+    protected override bool ShouldUseInitialTransit(uint nodeId) =>
+        ZoneData.IsInNorthHorn() && resumeWithoutTransitNode == nodeId ? false : base.ShouldUseInitialTransit(nodeId);
+
+    protected override void OnNodeVisited(uint nodeId)
+    {
+        if (resumeWithoutTransitNode == nodeId) resumeWithoutTransitNode = null;
+        base.OnNodeVisited(nodeId);
+    }
+
+    protected override bool CanMountForTravel()
+    {
+        if (ZoneData.IsInNorthHorn() && combatEndedAt.HasValue
+            && TryGetDestinationForCurrentStep(out var destination)
+            && CarrotTravelProgress.DelayRemount(combatEndedAt, Environment.TickCount64, Vector3.Distance(Player.Position, destination)))
+            return false;
+        return base.CanMountForTravel();
     }
 
     protected override bool OnTransitFailure(string reason)
@@ -426,6 +482,8 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         return () =>
         {
             var outcome = HuntInteractionOutcome.None;
+            var north = ZoneData.IsInNorthHorn();
+            var itemUse = new CarrotItemUseGate();
             var existingChestIds = new HashSet<ulong>();
             ulong spawnedChestId = 0;
             var chestInteractionAttempts = 0;
@@ -478,8 +536,39 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
                     .Where(chest => chest.IsValid() && chest.IsTargetable)
                     .Select(chest => chest.GameObjectId)
                     .ToHashSet())
-                .Then(_ => Items.FortuneCarrot.Use())
-                .WaitToCast()
+                .Then(new TaskManagerTask((Func<bool?>)(() =>
+                {
+                    if (!north) { Items.FortuneCarrot.Use(); return true; }
+                    if (!Items.FortuneCarrot.TryCount(out var count)) return false;
+                    var result = itemUse.Tick(count, CarrotItemActions.ItemCastStarted,
+                        CarrotItemActions.Ready, Environment.TickCount64,
+                        () =>
+                        {
+                            Svc.Log.Info($"Carrot hunt: Fortune Carrot attempt {itemUse.Attempts} at node {nodeId}.");
+                            return CarrotItemActions.TryUse();
+                        });
+                    if (result == CarrotItemUseGate.Result.Confirmed) return true;
+                    if (result is CarrotItemUseGate.Result.Failed or CarrotItemUseGate.Result.NoItem)
+                    {
+                        outcome = HuntInteractionOutcome.Failed;
+                        Svc.Log.Warning($"Carrot hunt: Fortune Carrot did not start after {itemUse.Attempts} attempts at node {nodeId}.");
+                        return null;
+                    }
+                    return false;
+                }), new TaskManagerConfiguration
+                {
+                    TimeLimitMS = 12000,
+                    AbortOnTimeout = true,
+                    OnTaskTimeout = (TaskManagerTask _, ref long _) => outcome = HuntInteractionOutcome.Failed,
+                }))
+                .ConditionalThen(_ => !north, _ => Chain.Create("Carrot.LegacyCastWait").WaitToCast())
+                .Then(new TaskManagerTask(() => !north || Svc.Objects.LocalPlayer?.IsCasting != true,
+                    new TaskManagerConfiguration
+                    {
+                        TimeLimitMS = 8000,
+                        AbortOnTimeout = true,
+                        OnTaskTimeout = (TaskManagerTask _, ref long _) => outcome = HuntInteractionOutcome.Failed,
+                    }))
                 .Then(new TaskManagerTask(() =>
                 {
                     var chest = GetBunnyChests()
