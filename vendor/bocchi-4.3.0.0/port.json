@@ -458,11 +458,7 @@
     },
     {
       "path": "BOCCHI/Modules/Automator/AutomatorConfig.cs",
-      "gitBlob": "45619808c7870faeb22dd53d2998bdbceff3ce58",
-      "compatibleReplacement": {
-        "before": "[FloatRange(5f, 30f)] public float EngagementRange",
-        "after": "[FloatRange(2.8f, 30f)] public float EngagementRange"
-      }
+      "gitBlob": "45619808c7870faeb22dd53d2998bdbceff3ce58"
     },
     {
       "path": "BOCCHI/Modules/Buff/BuffConfig.cs",

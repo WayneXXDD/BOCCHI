@@ -47,7 +47,7 @@ public class AutomatorConfig : ModuleConfig
         get => IsPropertyEnabled(nameof(ForceTargetCentralEnemy));
     }
 
-    [FloatRange(2.8f, 30f)] public float EngagementRange { get; set; } = 5f;
+    [FloatRange(5f, 30f)] public float EngagementRange { get; set; } = 5f;
 
     [Checkbox] public bool AutoReturnAfterDeath { get; set; } = true;
 

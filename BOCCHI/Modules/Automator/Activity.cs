@@ -361,10 +361,11 @@ public abstract class Activity : IDisposable
                 }
 
                 var centerDistance = Vector3.Distance(Player.Position, target.Position);
+                var engagementRange = FateNavigationPolicy.ResolveEngagementRange(data, module.Config.EngagementRange);
                 if (FateNavigationPolicy.IsTargetInEngagementRange(
                         centerDistance,
                         target.HitboxRadius,
-                        module.Config.EngagementRange))
+                        engagementRange))
                 {
                     if (vnav.IsRunning())
                     {

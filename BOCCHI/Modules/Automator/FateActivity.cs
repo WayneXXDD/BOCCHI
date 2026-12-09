@@ -1,5 +1,6 @@
 ﻿using BOCCHI.ActionHelpers;
 using BOCCHI.Data;
+using BOCCHI.Enums;
 using BOCCHI.Modules.Fates;
 using BOCCHI.Modules.StateManager;
 using Dalamud.Game.ClientState.Objects.Types;
@@ -32,6 +33,20 @@ public static class FateNavigationPolicy
     public const float MaximumReliableHitboxRadius = 20f;
 
     public const int NavigationStartGraceMs = 2000;
+
+    private const uint IambeFateId = 2079;
+    private const float IambeEngagementRange = 2.8f;
+
+    public static float ResolveEngagementRange(EventData activity, float configuredRange)
+    {
+        if (activity.Type == EventType.Fate && activity.TerritoryId == ZoneData.NORTHHORN && activity.Id == IambeFateId)
+        {
+            return IambeEngagementRange;
+        }
+
+        // 3.6.4.3 briefly exposed lower values for all FATEs.
+        return Math.Max(5f, configuredRange);
+    }
 
     public static bool ShouldRepath(bool navigationActive, float targetMovement)
     {
@@ -126,11 +141,12 @@ public class FateActivity(EventData data, Lifestream lifestream, VNavmesh vnav, 
             if (target != null)
             {
                 var centerDistance = Vector3.Distance(Player.Position, target.Position);
+                var engagementRange = FateNavigationPolicy.ResolveEngagementRange(data, module.Config.EngagementRange);
                 var inEngagementRange = states.GetState() == State.InFate
                     && FateNavigationPolicy.IsTargetInEngagementRange(
                         centerDistance,
                         target.HitboxRadius,
-                        module.Config.EngagementRange);
+                        engagementRange);
 
                 // Check arrival before submitting a new route.  A target can
                 // enter the engagement range on the same tick that the last
@@ -143,7 +159,7 @@ public class FateActivity(EventData data, Lifestream lifestream, VNavmesh vnav, 
                     Svc.Log.Info(
                         $"FATE arrival confirmed at target: {GetName()}, " +
                         $"distance={centerDistance:F1}, hitbox={target.HitboxRadius:F1}, " +
-                        $"engagement={module.Config.EngagementRange:F1}");
+                        $"engagement={engagementRange:F1}");
 
                     return true;
                 }

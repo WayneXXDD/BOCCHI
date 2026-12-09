@@ -1631,6 +1631,22 @@ Assert(FateNavigationPolicy.IsTargetlessArrival(distanceToCenter: 4.9f, fateRadi
 Assert(FateNavigationPolicy.IsTargetInEngagementRange(centerDistance: 25f, hitboxRadius: 20f, engagementRange: 5f)
        && !FateNavigationPolicy.IsTargetInEngagementRange(centerDistance: 100f, hitboxRadius: 500f, engagementRange: 5f),
     "FATE arrival must honor normal hitboxes without trusting corrupt or oversized radii.");
+var iambeFate = EventData.Fates[2079];
+var iambeRange = FateNavigationPolicy.ResolveEngagementRange(iambeFate, 5f);
+Assert(iambeRange == 2.8f && FateNavigationPolicy.ResolveEngagementRange(iambeFate, 8f) == 2.8f,
+    "Only Iambe must automatically use the 2.8y approach.");
+Assert(!FateNavigationPolicy.IsTargetInEngagementRange(8.4f, 3.6f, iambeRange)
+       && FateNavigationPolicy.IsTargetInEngagementRange(6.3f, 3.6f, iambeRange),
+    "Iambe must keep approaching from the previously observed stop and reach melee range.");
+var otherFates = EventData.Fates.Values.Where(activity => activity.Id != iambeFate.Id);
+Assert(otherFates.All(activity =>
+    FateNavigationPolicy.ResolveEngagementRange(activity, 5f) == 5f
+    && FateNavigationPolicy.ResolveEngagementRange(activity, 8f) == 8f
+    && FateNavigationPolicy.ResolveEngagementRange(activity, 2.8f) == 5f),
+    "Other North and South Horn FATEs must preserve saved ranges and ignore a sub-5y setting from 3.6.4.3.");
+Assert(FateNavigationPolicy.ResolveEngagementRange(new EventData { Id = 2079, TerritoryId = ZoneData.SOUTHHORN, Type = EventType.Fate }, 5f) == 5f
+       && FateNavigationPolicy.ResolveEngagementRange(new EventData { Id = 2079, TerritoryId = ZoneData.NORTHHORN, Type = EventType.CriticalEncounter }, 5f) == 5f,
+    "The Iambe override must match the exact FATE, event type and territory.");
 Assert(FateNavigationPolicy.IsInsideNavigationStartGrace(hasObservedNavigation: false, elapsedMs: 1000)
        && !FateNavigationPolicy.IsInsideNavigationStartGrace(hasObservedNavigation: true, elapsedMs: 1000)
        && !FateNavigationPolicy.IsInsideNavigationStartGrace(hasObservedNavigation: false, elapsedMs: 2000),
