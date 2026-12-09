@@ -3,11 +3,16 @@ import hashlib, json, re, subprocess
 from pathlib import Path
 root=Path(__file__).resolve().parents[2]
 manifest=json.loads((root/'vendor/bocchi-4.3.0.0/port.json').read_text(encoding='utf-8'))
-def blob(path):
+def blob(path, replacement=None):
     data=subprocess.check_output(['git','show','HEAD:'+path], cwd=root)
+    if replacement is not None:
+        before=replacement['before'].encode('utf-8')
+        after=replacement['after'].encode('utf-8')
+        assert data.count(after)==1, f"Expected one approved UI metadata change: {path}"
+        data=data.replace(after,before,1)
     return hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
 for entry in manifest['files']+manifest['preserved']:
-    assert blob(entry['path'])==entry['gitBlob'], f"Source/config identity changed: {entry['path']}"
+    assert blob(entry['path'],entry.get('compatibleReplacement'))==entry['gitBlob'], f"Source/config identity changed: {entry['path']}"
 for entry in manifest.get('compatibleExtensions', []):
     original=entry['original']
     data=original.encode('utf-8')

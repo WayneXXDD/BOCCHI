@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Dalamud.CN.NET.Sdk/15.0.0">
     <PropertyGroup>
-        <Version>3.6.4.2</Version>
+        <Version>3.6.4.3</Version>
         <Authors>KanoNoUta;岚玉棠;WayneXXDD</Authors>
         <Description>A helper for Occult Crescent.</Description>
         <PackageProjectUrl>https://github.com/WayneXXDD/BOCCHI</PackageProjectUrl>
