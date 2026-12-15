@@ -335,6 +335,7 @@ public class ConfigWindow(Plugin primaryPlugin, Config config) : OcelotConfigWin
         DrawSectionTitle(T("editors.automation.combat_targets"));
         DrawAiProvider(module);
         DrawBoolean(module, cfg, nameof(cfg.ToggleAiProvider));
+        DrawBoolean(module, cfg, nameof(cfg.DirectRsrControl));
         DrawBoolean(module, cfg, nameof(cfg.ChangeLowLevelJob));
         DrawBoolean(module, cfg, nameof(cfg.ForceTarget));
         DrawBoolean(module, cfg, nameof(cfg.ForceTargetCentralEnemy), !cfg.ForceTarget);

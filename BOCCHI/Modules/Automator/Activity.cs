@@ -35,6 +35,14 @@ public abstract class Activity : IDisposable
     protected readonly AutomatorModule module;
 
     private bool disposed;
+    public bool RotationRequested { get; private set; }
+
+    protected void StartActivityRotation()
+    {
+        RotationRequested = true;
+        if (!module.Config.DirectRsrControl)
+            PromeRotationController.Start();
+    }
 
     public ActivityState state = ActivityState.Idle;
 
@@ -455,9 +463,9 @@ public abstract class Activity : IDisposable
                         Svc.Targets.Target = target;
                     }
                 })
-                .Then(_ => PromeRotationController.Start())
+                .Then(_ => StartActivityRotation())
                 .ConditionalThen(_ => module.Config.ShouldToggleAiProvider, _ => module.SetAiProviderEnabled(true))
-                .ConditionalThen(_ => Svc.PluginInterface.InstalledPlugins.Any(p => p.InternalName == "AEAssistV3" && p.IsLoaded), _ =>
+                .ConditionalThen(_ => !module.Config.DirectRsrControl && Svc.PluginInterface.InstalledPlugins.Any(p => p.InternalName == "AEAssistV3" && p.IsLoaded), _ =>
                 {
                     Chat.ExecuteCommand("/aeTargetSelector off");
                     Chat.ExecuteCommand("/aepull on");
@@ -469,7 +477,7 @@ public abstract class Activity : IDisposable
                         return true;
                     }
 
-                    if (CombatAutomationPolicy.ShouldRetryPromeRotation(
+                    if (!module.Config.DirectRsrControl && CombatAutomationPolicy.ShouldRetryPromeRotation(
                             PromeRotationController.IsLoaded,
                             PromeRotationController.IsRunning())
                         && EzThrottler.Throttle("Participating.PromeRotationStart", 2000))

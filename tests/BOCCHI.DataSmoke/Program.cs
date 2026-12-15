@@ -1255,6 +1255,7 @@ Assert(deathReturn.Update(eligible: true, isDead: false, nowMs: 612_000, timeout
            == DeathReturnDecision.Wait,
     "Resurrection, automation stop, and leaving the island must reset death timing before a later death can return.");
 var deathReturnConfig = new AutomatorConfig();
+Assert(!deathReturnConfig.DirectRsrControl, "Direct RSR must be opt-in for new and existing configurations.");
 Assert(deathReturnConfig.AutoReturnAfterDeath
        && deathReturnConfig.DeathReturnMinutes == 10,
     "Automatic death return must be enabled by default with a 10-minute timeout.");

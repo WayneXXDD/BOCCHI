@@ -205,6 +205,10 @@
           "tooltip": "Essaye de cibler l'ennemi au centre du groupe."
         },
         "title": "Configuration du mode Illégal",
+        "direct_rsr_control": {
+          "label": "Contrôler RSR directement",
+          "tooltip": "Active le mode Auto de RSR en combat ALÉA et CE, puis le désactive. Nécessite Rotation Solver Reborn."
+        },
         "toggle_ai_provider": {
           "label": "Activer/Désactiver le plugin d'IA",
           "tooltip": "Active le plugin d'IA au démarrage des Aléa/CC\nDésactive le plugin d'IA lors de la navigation vers les Aléa/CC"

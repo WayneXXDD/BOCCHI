@@ -10,6 +10,10 @@
           "label": "AI选择",
           "tooltip": "选择所使用的AI插件"
         },
+        "direct_rsr_control": {
+          "label": "直接控制 RSR",
+          "tooltip": "FATE 和 CE 战斗时切换 RSR 至 Auto，结束后关闭。需要加载 Rotation Solver Reborn。"
+        },
         "toggle_ai_provider": {
           "label": "自动切换AI状态",
           "tooltip": "开始FATE/CE时开启AI\n前往FATE/CE的路上关闭AI"

@@ -10,6 +10,10 @@
           "label": "AIプロバイダー",
           "tooltip": "使用するメカニカルAIプロバイダー"
         },
+        "direct_rsr_control": {
+          "label": "RSR を直接制御",
+          "tooltip": "FATE・CE 戦闘時に RSR を Auto にし、終了時にオフにします。Rotation Solver Reborn が必要です。"
+        },
         "toggle_ai_provider": {
           "label": "AIプロバイダーの切り替え",
           "tooltip": "F.A.T.E./CE開始時にAIプロバイダーをオンにする\nF.A.T.E./CEへの移動中にAIプロバイダーをオフにする"

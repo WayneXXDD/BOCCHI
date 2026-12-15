@@ -10,6 +10,10 @@
           "label": "AI provider",
           "tooltip": "The mechanic AI provider you use"
         },
+        "direct_rsr_control": {
+          "label": "Control RSR directly (直接控制 RSR)",
+          "tooltip": "Use RSR Auto for FATE and CE combat, then turn it off. Requires Rotation Solver Reborn."
+        },
         "toggle_ai_provider": {
           "label": "Toggle AI Provider",
           "tooltip": "Toggle AI Provider on when starting fate/ce\nToggle AI Provider off when navigating to fate/ce"

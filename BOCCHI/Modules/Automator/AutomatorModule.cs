@@ -33,6 +33,7 @@ public class AutomatorModule : Module
 
     private readonly AutomatorRunStateMachine runState = new();
 
+    private readonly DirectRsrControl directRsr = new();
     private bool disableAiProviderOnStop;
 
     private bool startSideEffectsPrepared;
@@ -170,6 +171,7 @@ public class AutomatorModule : Module
 
     public override void Dispose()
     {
+        directRsr.Dispose();
         potHints.Dispose();
         Svc.AddonLifecycle.UnregisterListener(
             AddonEvent.PostDraw,
@@ -193,44 +195,59 @@ public class AutomatorModule : Module
             UpdateForkedTowerEntry();
         }
 
+        var running = UpdateAutomation(context);
+        if (Config.DirectRsrControl || directRsr.Pending)
+        {
+            var combat = running && Config.DirectRsrControl && runState.CanRunWork
+                         && !automator.IsPotWorkActive && !automator.ManagedHunt.IsManaging
+                         && automator.Activity is FateActivity or CriticalEncounter
+                         && automator.Activity is { state: ActivityState.Participating, RotationRequested: true };
+            if (!directRsr.Update(combat, tick))
+                RequestEnabled(false);
+        }
+    }
+
+    private bool UpdateAutomation(UpdateContext context)
+    {
         if (HandleDeathReturn())
         {
-            return;
+            return false;
         }
 
         if (!Config.Enabled)
         {
-            return;
+            return false;
         }
 
         if (IsIndependentNavigationRunning)
         {
             automator.SuspendForIndependentNavigation("independent navigation");
-            return;
+            return false;
         }
 
         if (!EnsureVnavmeshAvailable())
         {
-            return;
+            return false;
         }
 
         if (RunState == AutomatorRunState.Starting && !AdvanceStartRequest())
         {
-            return;
+            return false;
         }
 
         if (!runState.CanRunWork)
         {
-            return;
+            return false;
         }
 
         instanceRotation.PollDailyRoutinesCommandModules(this);
         if (instanceRotation.PostUpdate(this))
         {
-            return;
+            return false;
         }
 
         automator.PostUpdate(this, context.Framework);
+        return true;
     }
 
 
@@ -261,6 +278,7 @@ public class AutomatorModule : Module
 
     public override void OnTerritoryChanged(uint id)
     {
+        directRsr.Update(false, Environment.TickCount64);
         ResetDeathReturn();
         var preservingReturn = GetModule<TeleporterModule>().ShouldPreserveReturn(id);
 
@@ -462,6 +480,7 @@ public class AutomatorModule : Module
 
     private void StopLocalAutomation(bool preserveNorthHornCarrotForDeath = false)
     {
+        directRsr.Update(false, Environment.TickCount64);
         AggroAvoidanceNavigation.Stop();
         TryStopStep(instanceRotation.Reset, "reset instance rotation");
         TryStopStep(() => automator.ManagedHunt.Stop(this), "stop the managed treasure hunt");

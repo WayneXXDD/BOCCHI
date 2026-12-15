@@ -352,7 +352,7 @@ public class CriticalEncounter : Activity
                                 module.SetAiProviderEnabled(true);
                             }
 
-                            if (Svc.PluginInterface.InstalledPlugins.Any(p => p.InternalName == "AEAssistV3" && p.IsLoaded))
+                            if (!module.Config.DirectRsrControl && Svc.PluginInterface.InstalledPlugins.Any(p => p.InternalName == "AEAssistV3" && p.IsLoaded))
                             {
                                 Chat.ExecuteCommand("/aeTargetSelector off");
                                 Chat.ExecuteCommand("/aepull on");
@@ -373,7 +373,7 @@ public class CriticalEncounter : Activity
                     {
                         TimeLimitMS = 180000,
                     }))
-                .ConditionalThen(_ => state != ActivityState.Done, _ => PromeRotationController.Start())
+                .ConditionalThen(_ => state != ActivityState.Done, _ => StartActivityRotation())
                 .ConditionalThen(_ => state != ActivityState.Done, _ => state = ActivityState.Participating);
         };
     }

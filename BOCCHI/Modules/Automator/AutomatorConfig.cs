@@ -19,6 +19,8 @@ public class AutomatorConfig : ModuleConfig
 
     [Checkbox] public bool ToggleAiProvider { get; set; } = true;
 
+    [Checkbox] public bool DirectRsrControl { get; set; } = false;
+
     public bool ShouldToggleAiProvider
     {
         get => IsPropertyEnabled(nameof(ToggleAiProvider));
