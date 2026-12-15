@@ -73,7 +73,7 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
     {
         base.PostInitialize();
 
-        // Compact mode is a single capsule row, so the window has to be allowed
+        // Compact mode has two short rows, so the window has to be allowed
         // to shrink far below the full layout's width; the old 520px floor is
         // what left a black strip to the right of the capsule.
         SizeConstraints = new WindowSizeConstraints
@@ -188,7 +188,7 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
             {
                 ImGui.SetWindowSize(new Vector2(
                     CompactCapsuleWidth() + ImGui.GetStyle().WindowPadding.X * 2f,
-                    ImGui.GetFrameHeight() + LuminTheme.S(24f)));
+                    CompactMinimumHeight()));
             }
         }
 
@@ -200,7 +200,7 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
             var width = MathF.Max(
                 CompactCapsuleWidth() + ImGui.GetStyle().WindowPadding.X * 2f,
                 (SizeConstraints?.MinimumSize.X ?? 0f));
-            ImGui.SetWindowSize(new Vector2(width, ImGui.GetWindowSize().Y));
+            ImGui.SetWindowSize(new Vector2(width, MathF.Max(ImGui.GetWindowSize().Y, CompactMinimumHeight())));
         }
 
         if (config.CompactMainWindow)
@@ -301,8 +301,7 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
         var automator = Plugin.Modules.GetModule<AutomatorModule>();
         var snapshot = GetOperationSnapshot(automator);
 
-        // Minimal capsule: state pill on the left, gear + stop icon on the right.
-        // Nothing else, so the collapsed window is just this row.
+        // Keep the existing controls on the first row.
         DrawModePill(snapshot, "LeaveCompact", compact: true);
         ImGui.SameLine();
         if (BocchiUi.IconButton(FontAwesomeIcon.Cog, "CompactSettings", T("buttons.open_settings")))
@@ -318,7 +317,50 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
         {
             automator.RequestStopAll();
         }
+
+        var buttonWidth = MathF.Floor((ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X) / 2f);
+        if (ImGui.Button(EnableDrLabel, new Vector2(buttonWidth, 0)))
+            SetRequiredDrModules(true);
+        ImGui.SameLine();
+        if (ImGui.Button(DisableDrLabel, new Vector2(buttonWidth, 0)))
+            SetRequiredDrModules(false);
     }
+
+    private const string EnableDrLabel = "啟用 DR 必要模組";
+    private const string DisableDrLabel = "停用 DR 必要模組";
+
+    private static readonly string[] RequiredDrIds =
+    [
+        "m_2776b38a", // OccultCrescentHelper
+        "m_a3f904ad", // BetterMKDSupportJobList
+        "m_eb1d2b28", // PhantomJobSwitchCommand
+        "m_6f178894", // AutoCommenceDuty
+        "m_9847479d", // LeaveDutyCommand
+        "m_23f455a4", // FieldEntryCommand
+    ];
+
+    private static void SetRequiredDrModules(bool enable)
+    {
+        var prefix = enable ? "/pdr load " : "/pdr unload ";
+        foreach (var id in RequiredDrIds)
+        {
+            try
+            {
+                if (Svc.Commands.ProcessCommand(prefix + id))
+                    continue;
+                Svc.Chat.PrintError("[BOCCHI] 無法執行 /pdr，請確認 Daily Routines 已啟用。");
+            }
+            catch (Exception ex)
+            {
+                Svc.Log.Error(ex, $"DR command failed: {prefix}{id}");
+                Svc.Chat.PrintError($"[BOCCHI] DR 指令執行失敗 ({id})，已停止後續指令。");
+            }
+            return;
+        }
+    }
+
+    private static float CompactMinimumHeight() =>
+        ImGui.GetFrameHeight() * 3f + ImGui.GetStyle().ItemSpacing.Y + ImGui.GetStyle().WindowPadding.Y * 2f + LuminTheme.S(8f);
 
     /// <summary>
     /// Mode pill: a status half naming the current operation state and an action
@@ -735,9 +777,11 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
     private static float CompactCapsuleWidth()
     {
         var spacing = ImGui.GetStyle().ItemSpacing.X;
-        return LuminWidgets.PillToggleWidth(LongestStateLabel(), T("buttons.expand"))
+        var buttons = MathF.Max(ImGui.CalcTextSize(EnableDrLabel).X, ImGui.CalcTextSize(DisableDrLabel).X)
+                      + ImGui.GetStyle().FramePadding.X * 2f + LuminTheme.S(6f);
+        return MathF.Max(2f * buttons + spacing, LuminWidgets.PillToggleWidth(LongestStateLabel(), T("buttons.expand"))
                + spacing + ImGui.GetFrameHeight() // settings gear
-               + spacing + ImGui.GetFrameHeight(); // stop all
+               + spacing + ImGui.GetFrameHeight()); // stop all
     }
 
     private void SetCompactMode(bool compact)
@@ -749,7 +793,7 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
             ImGui.SetWindowSize(
                 compactWindowSize ?? new Vector2(
                     CompactCapsuleWidth() + ImGui.GetStyle().WindowPadding.X * 2f,
-                    ImGui.GetFrameHeight() + LuminTheme.S(24f)));
+                    CompactMinimumHeight()));
         }
         else
         {
