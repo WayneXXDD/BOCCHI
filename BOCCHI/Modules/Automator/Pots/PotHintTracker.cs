@@ -42,6 +42,7 @@ public sealed class PotHintTracker : IDisposable
     private bool subscribed;
 
     private PotLogEvent? last;
+    public PotReveal? OwnReveal { get; private set; }
 
     public int Revision { get; private set; }
 
@@ -53,6 +54,7 @@ public sealed class PotHintTracker : IDisposable
         }
 
         Svc.Chat.LogMessage += OnLogMessage;
+        Svc.ClientState.TerritoryChanged += ClearReveal;
         subscribed = true;
     }
 
@@ -64,8 +66,12 @@ public sealed class PotHintTracker : IDisposable
         }
 
         Svc.Chat.LogMessage -= OnLogMessage;
+        Svc.ClientState.TerritoryChanged -= ClearReveal;
         subscribed = false;
+        OwnReveal = null;
     }
+
+    private void ClearReveal(uint _) => OwnReveal = null;
 
     public void Arm()
     {
@@ -114,10 +120,8 @@ public sealed class PotHintTracker : IDisposable
 
     private void OnLogMessage(ILogMessage message)
     {
-        if (!armed)
-        {
+        if (!armed && message.LogMessageId != CofferRevealLogMessageId)
             return;
-        }
 
         try
         {
@@ -125,6 +129,12 @@ public sealed class PotHintTracker : IDisposable
             {
                 return;
             }
+
+            // Capture even while disarmed (blind search, or restarting the same farm).
+            if (kind == PotLogEventKind.CofferReveal && Svc.Objects.LocalPlayer is { } player)
+                OwnReveal = new(player.Position, Svc.ClientState.TerritoryType, DateTimeOffset.UtcNow);
+            if (!armed)
+                return;
 
             var direction = PotHintDirection.Unknown;
             if (kind == PotLogEventKind.Hint)

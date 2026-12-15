@@ -55,12 +55,6 @@ public sealed class PotChestFarm
 
     private const float LiveRevealDivertRadius = 80f;
 
-    private const float CandidateProbeRadius = 5f;
-
-    private const float ArrivalRadius = 3.5f;
-
-    private const float InteractRadius = 2f;
-
     private const float MountDistance = 30f;
 
     private const int MaxElixirAttempts = 3;
@@ -84,10 +78,6 @@ public sealed class PotChestFarm
     private static readonly TimeSpan RerollWait = TimeSpan.FromSeconds(12);
 
     private static readonly TimeSpan ChestSpawnWait = TimeSpan.FromSeconds(45);
-
-    private static readonly TimeSpan StuckWindow = TimeSpan.FromSeconds(20);
-
-    private static readonly TimeSpan IdleStuckWindow = TimeSpan.FromSeconds(6);
 
     private static readonly TimeSpan FarmTimeout = TimeSpan.FromMinutes(10);
 
@@ -155,18 +145,17 @@ public sealed class PotChestFarm
     private DateTimeOffset openStartedAt;
 
     private bool interactAttempted;
+    private DateTimeOffset? missingSince;
+    private Vector3 openPosition;
 
     private Vector3? lastPathDestination;
 
     private DateTimeOffset lastPathIssuedAt = DateTimeOffset.MinValue;
 
-    private Vector3? watchTarget;
-
-    private float watchBestDistance = float.MaxValue;
-
-    private DateTimeOffset watchImprovedAt;
-
-    private DateTimeOffset? watchIdleSince;
+    private readonly PotPathWatch route = new();
+    private bool openingInReach;
+    private readonly List<Vector3> potPads;
+    private readonly HashSet<ulong> failedChests = new();
 
     public PotChestFarm(AutomatorModule module, PotHintTracker hints, uint fateId, uint territoryId, bool includeRerolls)
     {
@@ -177,6 +166,7 @@ public sealed class PotChestFarm
         TerritoryId = territoryId;
         primaryPads = PotZoneData.GetPrimaryPads(fateId).ToList();
         rerollPads = PotZoneData.GetRerollPads(territoryId).ToList();
+        potPads = primaryPads.Concat(rerollPads).ToList();
         otherCofferSpots = TreasureLayoutData.Read(territoryId).Select(node => node.Position).ToList();
         Phase = primaryPads.Count > 0 ? PotChestFarmPhase.WaitingForBuff : PotChestFarmPhase.BlindSweep;
         if (Phase == PotChestFarmPhase.BlindSweep)
@@ -231,7 +221,33 @@ public sealed class PotChestFarm
             return;
         }
 
-        RefreshObjects();
+        RefreshObjects(now);
+        if (openTargetId.HasValue)
+        {
+            var visible = GetOpenTarget() != null;
+            if (PotApproach.WaitForTarget(visible, now, ref missingSince))
+                return;
+            if (!visible && interactAttempted)
+            {
+                // Resolve this chest before considering a different nearby object.
+                var buff = HasCacheMe();
+                if (buff && Phase != PotChestFarmPhase.BlindSweep)
+                {
+                    FinishReveal(vnav, opened: true);
+                    return;
+                }
+                MarkOpenedTarget();
+                hasOpenedChest = true;
+                ClearOpenTarget();
+                if (!buff)
+                    holdingAfterBuffLoss = true;
+                else if (blindChests.Count > 0)
+                    blindChests.Dequeue();
+                return;
+            }
+            if (!visible)
+                ClearOpenTarget();
+        }
 
         if (Phase != PotChestFarmPhase.WaitingForBuff && !HasCacheMe())
         {
@@ -307,9 +323,16 @@ public sealed class PotChestFarm
 
     // ---- Combat -------------------------------------------------------------
 
+    private static unsafe bool PassingThroughFate(uint potFate)
+    {
+        var manager = FFXIVClientStructs.FFXIV.Client.Game.Fate.FateManager.Instance();
+        var current = manager == null ? 0u : (uint)manager->GetCurrentFateId();
+        return PotApproach.CrossesOtherFate(current, potFate, HasCacheMe());
+    }
+
     private bool UpdateSelfDefense(VNavmesh vnav)
     {
-        if (!Svc.Condition[ConditionFlag.InCombat])
+        if (!Svc.Condition[ConditionFlag.InCombat] || PassingThroughFate(FateId))
         {
             ReleaseSelfDefense();
             return false;
@@ -353,7 +376,7 @@ public sealed class PotChestFarm
         defending = false;
         PromeRotationController.Stop();
         module.SetAiProviderEnabled(false);
-        ResetWatch();
+        route.Reset();
     }
 
     // ---- Phases -------------------------------------------------------------
@@ -485,10 +508,10 @@ public sealed class PotChestFarm
                              ?? FindChestNear(target);
         var pathTarget = liveNearTarget?.Position ?? target;
         var distance = PotTreasureFilter.Distance2D(player.Position, pathTarget);
-        if (distance > CandidateProbeRadius)
+        if (distance > PotApproach.Reach)
         {
             settledAt = null;
-            if (IsStuck(pathTarget, distance, now))
+            if (ExhaustedPaths(vnav, pathTarget, distance, now))
             {
                 SkipCandidate(vnav, "could not reach the pad");
                 return;
@@ -567,13 +590,6 @@ public sealed class PotChestFarm
             return;
         }
 
-        if (openTargetId != null && interactAttempted)
-        {
-            // The coffer vanished after we interacted with it: it was opened.
-            FinishReveal(vnav, opened: true);
-            return;
-        }
-
         if (hints.TryGetEventSince(hintBaseline, out var evt))
         {
             hintBaseline = evt.Revision;
@@ -611,7 +627,7 @@ public sealed class PotChestFarm
 
         var player = Svc.Objects.LocalPlayer!;
         var pad = blindChests.Peek();
-        var live = FindUnopenedRevealNear(pad, ChestSearchRadius, allowUntargetableWithin: ChestSearchRadius)
+        var live = GetOpenTarget() ?? FindUnopenedRevealNear(pad, ChestSearchRadius, allowUntargetableWithin: ChestSearchRadius)
                    ?? FindChestNear(pad);
         if (live != null)
         {
@@ -639,13 +655,13 @@ public sealed class PotChestFarm
         }
 
         var distance = PotTreasureFilter.Distance2D(player.Position, pad);
-        if (distance > ArrivalRadius)
+        if (distance > PotApproach.Reach)
         {
-            if (IsStuck(pad, distance, now))
+            if (ExhaustedPaths(vnav, pad, distance, now))
             {
                 Svc.Log.Info($"[Pots] Skipping blind pad {pad}: could not reach it.");
                 blindChests.Dequeue();
-                ResetWatch();
+                route.Reset();
                 return;
             }
 
@@ -709,7 +725,7 @@ public sealed class PotChestFarm
         lastElixirAt = null;
         elixirHintOrigin = null;
         settledAt = null;
-        ResetWatch();
+        route.Reset();
         SetPhase(PotChestFarmPhase.SearchingCandidates);
     }
 
@@ -785,7 +801,7 @@ public sealed class PotChestFarm
         hasOpenedChest |= markOpened;
         pool = rerollPads.ToList();
         candidates.Clear();
-        ResetWatch();
+        route.Reset();
         Svc.Log.Info($"[Pots] Switched to {pool.Count} second-chance pads.");
         return true;
     }
@@ -821,7 +837,7 @@ public sealed class PotChestFarm
         blindChests = new Queue<Vector3>(positions);
         candidates.Clear();
         waitingForSpawnSince = null;
-        ResetWatch();
+        route.Reset();
         SetPhase(PotChestFarmPhase.BlindSweep);
     }
 
@@ -853,7 +869,7 @@ public sealed class PotChestFarm
         lastElixirAt = null;
         settledAt = null;
         StopMoving(vnav);
-        ResetWatch();
+        route.Reset();
     }
 
     // ---- After the buff ends ---------------------------------------------------
@@ -872,7 +888,6 @@ public sealed class PotChestFarm
             if (evt.Kind == PotLogEventKind.CofferReveal)
             {
                 holdingAfterBuffLoss = true;
-                hasOpenedChest = true;
             }
         }
 
@@ -881,15 +896,7 @@ public sealed class PotChestFarm
                      ?? FindUnopenedRevealNear(player.Position, RevealSearchRadius, allowUntargetableWithin: UntargetableRevealRadius);
         if (reveal == null)
         {
-            if (openTargetId != null && interactAttempted)
-            {
-                MarkOpenedTarget();
-                holdingAfterBuffLoss = true;
-                hasOpenedChest = true;
-                ClearOpenTarget();
-            }
-
-            if (!holdingAfterBuffLoss)
+            if (!holdingAfterBuffLoss || !hasOpenedChest)
             {
                 return now - buffLostAt.Value < RevealSpawnGrace;
             }
@@ -906,18 +913,20 @@ public sealed class PotChestFarm
         }
 
         holdingAfterBuffLoss = true;
-        hasOpenedChest = true;
         if (openTargetId != reveal.GameObjectId)
         {
             BeginOpening(reveal);
         }
 
         Phase = PotChestFarmPhase.OpeningReveal;
-        if (TryOpen(vnav, reveal, now) == OpenResult.Opened)
+        var result = TryOpen(vnav, reveal, now);
+        if (result == OpenResult.Opened)
         {
             MarkOpened(reveal);
-            ClearOpenTarget();
+            hasOpenedChest = true;
         }
+        if (result != OpenResult.Pending)
+            ClearOpenTarget();
 
         return true;
     }
@@ -945,11 +954,11 @@ public sealed class PotChestFarm
 
     // ---- Objects -------------------------------------------------------------
 
-    private void RefreshObjects()
+    private void RefreshObjects(DateTimeOffset now)
     {
         reveals.Clear();
         chests.Clear();
-        var potPads = primaryPads.Concat(rerollPads).ToList();
+        var own = hints.OwnReveal;
         foreach (var obj in Svc.Objects)
         {
             if (obj == null || !obj.IsValid() || obj.IsDead)
@@ -959,12 +968,15 @@ public sealed class PotChestFarm
 
             if (RevealCofferBaseIds.Contains(obj.BaseId))
             {
-                if (PotTreasureFilter.IsOnPotPad(obj.Position, potPads, otherCofferSpots))
+                if (own?.Matches(obj.Position, TerritoryId, now) == true
+                    && !failedChests.Contains(obj.GameObjectId)
+                    && PotTreasureFilter.IsOnPotPad(obj.Position, potPads, otherCofferSpots))
                 {
                     reveals.Add(obj);
                 }
             }
-            else if (obj.ObjectKind == ObjectKind.Treasure)
+            else if (obj.ObjectKind == ObjectKind.Treasure && !failedChests.Contains(obj.GameObjectId)
+                && PotTreasureFilter.IsOnPotPad(obj.Position, potPads, otherCofferSpots))
             {
                 chests.Add(obj);
             }
@@ -977,8 +989,10 @@ public sealed class PotChestFarm
             .Where(reveal => !IsOpened(reveal))
             .Select(reveal => (reveal, distance: PotTreasureFilter.Distance2D(reveal.Position, origin)))
             .Where(pair => pair.distance <= radius
-                           && (pair.reveal.IsTargetable || pair.distance <= allowUntargetableWithin))
-            .OrderBy(pair => pair.distance)
+                           && (pair.reveal.IsTargetable || (Svc.Objects.LocalPlayer is { } player
+                    && PotTreasureFilter.Distance2D(player.Position, pair.reveal.Position) <= MathF.Min(UntargetableRevealRadius, allowUntargetableWithin))))
+            .OrderByDescending(pair => pair.reveal.IsTargetable)
+            .ThenBy(pair => pair.distance)
             .Select(pair => pair.reveal)
             .FirstOrDefault();
     }
@@ -986,7 +1000,7 @@ public sealed class PotChestFarm
     private IGameObject? FindChestNear(Vector3 position)
     {
         return chests
-            .Where(chest => !IsOpened(chest))
+            .Where(chest => chest.IsTargetable && !IsOpened(chest))
             .Select(chest => (chest, distance: PotTreasureFilter.Distance2D(chest.Position, position)))
             .Where(pair => pair.distance <= ChestSearchRadius)
             .OrderBy(pair => pair.distance)
@@ -1058,9 +1072,10 @@ public sealed class PotChestFarm
         {
             MarkOpened(target);
         }
-        else if (watchTarget is { } position)
+        else if (openTargetId is { } id)
         {
-            openedPositions.Add(position);
+            openedObjects.Add(id);
+            openedPositions.Add(openPosition);
         }
     }
 
@@ -1075,10 +1090,13 @@ public sealed class PotChestFarm
 
     private void BeginOpening(IGameObject target)
     {
+        missingSince = null;
+        openPosition = target.Position;
+        openingInReach = false;
         openTargetId = target.GameObjectId;
         openStartedAt = DateTimeOffset.UtcNow;
         interactAttempted = false;
-        ResetWatch();
+        route.Reset();
         if (Phase is not PotChestFarmPhase.BlindSweep)
         {
             SetPhase(PotChestFarmPhase.OpeningReveal);
@@ -1087,6 +1105,7 @@ public sealed class PotChestFarm
 
     private void ClearOpenTarget()
     {
+        missingSince = null;
         openTargetId = null;
         interactAttempted = false;
     }
@@ -1102,24 +1121,41 @@ public sealed class PotChestFarm
 
         if (now - openStartedAt >= OpenTimeout)
         {
+            StopMoving(vnav);
+            failedChests.Add(target.GameObjectId);
             Svc.Log.Info($"[Pots] Gave up opening the coffer at {target.Position}.");
             return OpenResult.Failed;
         }
 
         var player = Svc.Objects.LocalPlayer!;
         var distance = PotTreasureFilter.Distance2D(player.Position, target.Position);
-        if (distance > InteractRadius)
+        if (player.IsCasting)
+            return OpenResult.Pending;
+        if (distance > PotApproach.FallbackReach)
+            openingInReach = false;
+        if (!openingInReach && PotApproach.CanOpen(distance, true) && distance > PotApproach.Reach
+            && lastPathDestination is { } destination
+            && PotTreasureFilter.Distance2D(destination, target.Position) <= 2f
+            && now - lastPathIssuedAt >= TimeSpan.FromSeconds(2.5)
+            && !Player.IsMoving && !vnav.IsRunning() && !vnav.IsPathfinding() && !vnav.IsSimpleMoveInProgress())
+            openingInReach = true;
+        if (!PotApproach.CanOpen(distance, openingInReach))
         {
-            MoveTo(vnav, target.Position, now, mount: distance > MountDistance, directWithin: 12f);
-            if (distance > ArrivalRadius)
+            if (!ExhaustedPaths(vnav, target.Position, distance, now))
             {
+                MoveTo(vnav, target.Position, now, mount: distance > MountDistance);
                 return OpenResult.Pending;
             }
+            if (!PotApproach.CanOpen(distance, true))
+            {
+                failedChests.Add(target.GameObjectId);
+                return OpenResult.Failed;
+            }
+            openingInReach = true;
         }
-        else
-        {
-            StopMoving(vnav);
-        }
+        StopMoving(vnav);
+        if (Player.IsMoving)
+            return OpenResult.Pending;
 
         if (Svc.Condition[ConditionFlag.Mounted])
         {
@@ -1132,26 +1168,28 @@ public sealed class PotChestFarm
         }
 
         // Opening is a cast; interacting again would cancel it.
-        if (player.IsCasting || !target.IsTargetable || !EzThrottler.Throttle("Pots.Interact", 500))
+        if (!target.IsTargetable || !EzThrottler.Throttle("Pots.Interact", 1000))
         {
             return OpenResult.Pending;
         }
 
         ninjaHide.BeforeInteract(module.PluginConfig.TreasureConfig);
-        Interact(target);
+        if (!Interact(target))
+            return OpenResult.Pending;
         interactAttempted = true;
         return IsOpened(target) ? OpenResult.Opened : OpenResult.Pending;
     }
 
-    private static unsafe void Interact(IGameObject target)
+    private static unsafe bool Interact(IGameObject target)
     {
         var targetSystem = TargetSystem.Instance();
         if (targetSystem == null || target.Address == nint.Zero)
         {
-            return;
+            return false;
         }
 
         targetSystem->InteractWithObject((GameObjectStruct*)target.Address, false);
+        return true;
     }
 
     // ---- Elixir --------------------------------------------------------------
@@ -1248,12 +1286,12 @@ public sealed class PotChestFarm
 
     // ---- Movement --------------------------------------------------------------
 
-    private void MoveTo(VNavmesh vnav, Vector3 destination, DateTimeOffset now, bool mount = true, float directWithin = 0f)
+    private void MoveTo(VNavmesh vnav, Vector3 destination, DateTimeOffset now, bool mount = true)
     {
         var player = Svc.Objects.LocalPlayer!;
         var target = PathablePosition(destination, player.Position.Y);
         var distance = PotTreasureFilter.Distance2D(player.Position, target);
-        if (distance <= InteractRadius)
+        if (distance <= PotApproach.Reach)
         {
             StopMoving(vnav);
             return;
@@ -1301,13 +1339,15 @@ public sealed class PotChestFarm
         lastPathIssuedAt = now;
 
         // Coffers can sit just off the navmesh; walk the last stretch straight.
-        if (directWithin > 0f && distance <= directWithin && sameDestination && !moving)
+        if (!route.WalkedIn && PotApproach.CanWalkIn(distance, target.Y - player.Position.Y, !moving, sameDestination))
         {
+            route.WalkedIn = true;
             vnav.FollowPath([player.Position, target], false);
             return;
         }
 
-        var snapped = SnapToMesh(vnav, target);
+        // Retry the real point once when a mesh snap stopped short.
+        var snapped = route.Retries == 1 ? target : SnapToMesh(vnav, target);
         AggroAvoidanceNavigation.PathfindAndMoveTo(vnav, snapped, false);
     }
 
@@ -1354,52 +1394,16 @@ public sealed class PotChestFarm
         }
     }
 
-    private bool IsStuck(Vector3 target, float distance, DateTimeOffset now)
+    private bool ExhaustedPaths(VNavmesh vnav, Vector3 target, float distance, DateTimeOffset now)
     {
-        if (watchTarget is not { } watched || Vector3.Distance(watched, target) > 2f)
-        {
-            watchTarget = target;
-            watchBestDistance = distance;
-            watchImprovedAt = now;
-            watchIdleSince = null;
+        var paused = Automator.IsChainActive || ninjaHide.IsHolding || Player.IsCasting;
+        var decision = route.Observe(target, distance, now, paused, Player.IsMoving);
+        if (decision == PotPathDecision.Continue)
             return false;
-        }
-
-        if (distance < watchBestDistance - 1.5f)
-        {
-            watchBestDistance = distance;
-            watchImprovedAt = now;
-        }
-
-        if (Automator.IsChainActive
-            || ninjaHide.IsHolding
-            || Svc.Condition[ConditionFlag.Mounted] && Player.IsCasting)
-        {
-            watchImprovedAt = now;
-            watchIdleSince = null;
-            return false;
-        }
-
-        if (!Player.IsMoving)
-        {
-            watchIdleSince ??= now;
-            if (now - watchIdleSince.Value >= IdleStuckWindow && now - watchImprovedAt >= IdleStuckWindow)
-            {
-                return true;
-            }
-        }
-        else
-        {
-            watchIdleSince = null;
-        }
-
-        return now - watchImprovedAt >= StuckWindow;
-    }
-
-    private void ResetWatch()
-    {
-        watchTarget = null;
-        watchBestDistance = float.MaxValue;
-        watchIdleSince = null;
+        StopMoving(vnav);
+        if (decision == PotPathDecision.Exhausted)
+            return true;
+        Svc.Log.Debug($"[Pots] Replanning from current position, retry {route.Retries}.");
+        return false;
     }
 }
