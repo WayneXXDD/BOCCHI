@@ -24,6 +24,8 @@ public enum AutomatorStartReadiness
 
 public static class AutomatorStartPolicy
 {
+    public static bool NeedsEntryTick(AutomatorRunState state) => state == AutomatorRunState.Starting;
+
     public static AutomatorStartReadiness Evaluate(bool vnavmeshAvailable, bool lifestreamLoaded)
     {
         if (!vnavmeshAvailable)

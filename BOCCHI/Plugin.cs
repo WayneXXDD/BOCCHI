@@ -102,7 +102,10 @@ public sealed class Plugin : OcelotPlugin
 
     protected override bool ShouldUpdate()
     {
-        return (ZoneData.IsInOccultCrescent() || InstanceRotationController.IsTransitionActive)
+        // The first outside tick creates the transition. Idle outside frames skip module lookup.
+        return (ZoneData.IsInOccultCrescent() || InstanceRotationController.IsTransitionActive
+                || (Config.AutomatorConfig.Enabled
+                    && AutomatorStartPolicy.NeedsEntryTick(Modules.GetModule<AutomatorModule>().RunState)))
                && !(
                    Svc.Condition[ConditionFlag.BetweenAreas] ||
                    Svc.Condition[ConditionFlag.BetweenAreas51] ||

@@ -2387,6 +2387,31 @@ foreach (var propertyName in new[]
 }
 
 var rotationStart = new DateTimeOffset(2026, 7, 30, 0, 0, 0, TimeSpan.Zero);
+// Start outside with no existing transition. The first frame must be admitted
+// before BeginEntryFromOutside can set the transition flag.
+foreach (var island in new[] { ZoneData.NORTHHORN, ZoneData.SOUTHHORN })
+{
+    var gateState = new AutomatorRunStateMachine();
+    var trip = new InstanceRotationStateMachine();
+    Assert(!AutomatorStartPolicy.NeedsEntryTick(gateState.State), "Stopped outside must be idle.");
+    gateState.RequestEnabled(true);
+    var commands = 0;
+    for (var frame = 0; frame < 120; frame++)
+    {
+        if (!trip.IsBusy && !AutomatorStartPolicy.NeedsEntryTick(gateState.State))
+            continue;
+        if (frame < 10) continue; // waiting for dependencies
+        if (!trip.IsBusy && trip.BeginEntryFromOutside(rotationStart, island) != InstanceRotationAction.None)
+            commands++;
+    }
+    Assert(commands == 1 && trip.OriginalTerritoryId == island, "Initial outside start must queue exactly one entry.");
+    gateState.CompleteStart();
+    Assert(!AutomatorStartPolicy.NeedsEntryTick(gateState.State), "A running session must not trigger a fresh outside start.");
+    var cancelled = new AutomatorRunStateMachine();
+    cancelled.RequestEnabled(true);
+    cancelled.RequestEnabled(false);
+    Assert(!AutomatorStartPolicy.NeedsEntryTick(cancelled.State), "Cancelling before entry must block the outside tick.");
+}
 var initialNorthEntry = new InstanceRotationStateMachine();
 Assert(initialNorthEntry.BeginEntryFromOutside(rotationStart, ZoneData.NORTHHORN)
        == InstanceRotationAction.EnterNorthHorn
