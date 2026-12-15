@@ -199,9 +199,7 @@ public class AutomatorModule : Module
         if (Config.DirectRsrControl || directRsr.Pending)
         {
             var combat = running && Config.DirectRsrControl && runState.CanRunWork
-                         && !automator.IsPotWorkActive && !automator.ManagedHunt.IsManaging
-                         && automator.Activity is FateActivity or CriticalEncounter
-                         && automator.Activity is { state: ActivityState.Participating, RotationRequested: true };
+                         && !automator.ManagedHunt.IsManaging && automator.WantsRsr();
             if (!directRsr.Update(combat, tick))
                 RequestEnabled(false);
         }

@@ -139,6 +139,10 @@ public sealed class PotChestFarm
     private bool hasOpenedChest;
 
     private bool defending;
+    internal bool IsDefending => defending;
+    private PotSearchProgress search = new();
+    private readonly PotDetourBudget detours = new();
+    private Vector3? meshGoal;
 
     private ulong? openTargetId;
 
@@ -349,15 +353,15 @@ public sealed class PotChestFarm
 
         if (EzThrottler.Throttle("Pots.SelfDefense", 1000))
         {
-            var attacker = TargetHelper.Enemies.FirstOrDefault(enemy => enemy.TargetObjectId == player.GameObjectId);
+            var attacker = TargetHelper.Enemies.FirstOrDefault(enemy => enemy.IsTargetable && !enemy.IsDead && enemy.TargetObjectId == player.GameObjectId);
             if (attacker != null
-                && (Svc.Targets.Target is not IBattleNpc { IsDead: false } current
+                && (Svc.Targets.Target is not IBattleNpc { IsDead: false, IsTargetable: true } current
                     || current.TargetObjectId != player.GameObjectId))
             {
                 Svc.Targets.Target = attacker;
             }
 
-            if (!PromeRotationController.IsRunning())
+            if (!module.Config.DirectRsrControl && !PromeRotationController.IsRunning())
             {
                 PromeRotationController.StartWithoutAutoPull();
             }
@@ -688,16 +692,31 @@ public sealed class PotChestFarm
             pool = ActivePool();
         }
 
-        var basis = candidates.Count > 0 ? candidates.ToList() : pool;
+        var available = pool.Where(p => !search.Skipped(p) && !IsPadOpened(p)).ToList();
+        var basis = candidates.Count > 0 ? candidates.ToList() : available;
         var survivors = PotTreasureFilter.Narrow(basis, from, evt.Direction, evt.Distance, PotTreasureFilter.OctantTolerance);
         if (survivors.Count == 0)
         {
-            survivors = PotTreasureFilter.Narrow(pool, from, evt.Direction, evt.Distance, PotTreasureFilter.OctantTolerance);
+            survivors = PotTreasureFilter.Narrow(available, from, evt.Direction, evt.Distance, PotTreasureFilter.OctantTolerance);
         }
 
         if (survivors.Count == 0)
         {
-            survivors = PotTreasureFilter.Narrow(pool, from, evt.Direction, evt.Distance, PotTreasureFilter.WideTolerance);
+            survivors = PotTreasureFilter.Narrow(available, from, evt.Direction, evt.Distance, PotTreasureFilter.WideTolerance);
+        }
+
+        if (search.Observe(from, evt.Direction, evt.Distance, survivors.Count)
+            && candidates.TryPeek(out var pad) && PotTreasureFilter.Distance2D(from, pad) <= PotApproach.Reach + 1f)
+        {
+            SkipCandidate(vnav, "three identical readings without progress");
+            ResumeSearchOrBlind(vnav);
+            return true;
+        }
+
+        if (hintsApplied >= MaxHintReadings)
+        {
+            FallBackToBlind(vnav, "compass reading limit");
+            return true;
         }
 
         if (survivors.Count == 0)
@@ -745,8 +764,12 @@ public sealed class PotChestFarm
 
         if (pool.Count > 0 && hintsApplied < MaxHintReadings && HasCacheMe())
         {
-            NarrowTo(pool);
-            return;
+            var remaining = SortByDistance(pool.Where(p => !search.Skipped(p) && !IsPadOpened(p)));
+            if (remaining.Count > 0)
+            {
+                NarrowTo(remaining);
+                return;
+            }
         }
 
         FallBackToBlind(vnav, "no candidates left");
@@ -797,6 +820,8 @@ public sealed class PotChestFarm
             return false;
         }
 
+        search = new PotSearchProgress();
+        hintsApplied = 0;
         onRerollPool = true;
         hasOpenedChest |= markOpened;
         pool = rerollPads.ToList();
@@ -862,7 +887,8 @@ public sealed class PotChestFarm
         if (candidates.Count > 0)
         {
             Svc.Log.Info($"[Pots] Skipping pad {candidates.Peek()}: {reason}.");
-            candidates.Dequeue();
+            search.Skip(candidates.Dequeue());
+            elixirHintOrigin = null;
         }
 
         elixirAttempts = 0;
@@ -1289,6 +1315,8 @@ public sealed class PotChestFarm
     private void MoveTo(VNavmesh vnav, Vector3 destination, DateTimeOffset now, bool mount = true)
     {
         var player = Svc.Objects.LocalPlayer!;
+        if (detours.Waiting(destination, now))
+            return;
         var target = PathablePosition(destination, player.Position.Y);
         var distance = PotTreasureFilter.Distance2D(player.Position, target);
         if (distance <= PotApproach.Reach)
@@ -1339,7 +1367,7 @@ public sealed class PotChestFarm
         lastPathIssuedAt = now;
 
         // Coffers can sit just off the navmesh; walk the last stretch straight.
-        if (!route.WalkedIn && PotApproach.CanWalkIn(distance, target.Y - player.Position.Y, !moving, sameDestination))
+        if (!detours.Retrying && !route.WalkedIn && PotApproach.CanWalkIn(distance, target.Y - player.Position.Y, !moving, sameDestination))
         {
             route.WalkedIn = true;
             vnav.FollowPath([player.Position, target], false);
@@ -1348,6 +1376,7 @@ public sealed class PotChestFarm
 
         // Retry the real point once when a mesh snap stopped short.
         var snapped = route.Retries == 1 ? target : SnapToMesh(vnav, target);
+        meshGoal = snapped;
         AggroAvoidanceNavigation.PathfindAndMoveTo(vnav, snapped, false);
     }
 
@@ -1378,12 +1407,13 @@ public sealed class PotChestFarm
         return seed;
     }
 
-    private void StopMoving(VNavmesh? vnav)
+    private void StopMoving(VNavmesh? vnav, bool blocked = false)
     {
         lastPathDestination = null;
+        meshGoal = null;
         try
         {
-            if (vnav != null && (vnav.IsRunning() || vnav.IsPathfinding() || vnav.IsSimpleMoveInProgress()))
+            if (vnav != null && (blocked || vnav.IsRunning() || vnav.IsPathfinding() || vnav.IsSimpleMoveInProgress()))
             {
                 AggroAvoidanceNavigation.Stop(vnav);
             }
@@ -1396,6 +1426,16 @@ public sealed class PotChestFarm
 
     private bool ExhaustedPaths(VNavmesh vnav, Vector3 target, float distance, DateTimeOffset now)
     {
+        if (detours.Waiting(target, now))
+            return false;
+        if (meshGoal is { } goal && AggroAvoidanceNavigation.IsBlockedRoute(goal))
+        {
+            StopMoving(vnav, blocked: true);
+            route.Reset();
+            var exhausted = detours.Exhausted(target, now);
+            Svc.Log.Info(exhausted ? "[Pots] Blocked route exhausted." : "[Pots] Blocked route stopped; retrying in 2s.");
+            return exhausted;
+        }
         var paused = Automator.IsChainActive || ninjaHide.IsHolding || Player.IsCasting;
         var decision = route.Observe(target, distance, now, paused, Player.IsMoving);
         if (decision == PotPathDecision.Continue)

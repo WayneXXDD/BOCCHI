@@ -1,3 +1,8 @@
+# 3.6.4.10
+
+- Skip stalled coffer pads, retry blocked pot routes twice, and defer timed rotation for imminent pots when time allows.
+- Include verified attackers in optional direct RSR defense. Complete English settings and deduplicate FATE diagnostics.
+
 # 3.6.4.9
 
 - 修正島外首次啟動被更新條件擋住的問題，保留轉場、對話、取消與重複入島防護。

@@ -1,4 +1,5 @@
 using BOCCHI.Data;
+using BOCCHI.Modules.Automator.Pots;
 using BOCCHI.Modules.StateManager;
 using BOCCHI.Pathfinding;
 using Dalamud.Game.ClientState.Conditions;
@@ -48,6 +49,7 @@ public sealed class InstanceRotationController
     private DateTimeOffset? entryCommandDispatchedAt;
     private DateTimeOffset nextEntryConfirmationAttemptAt;
     private int entryConfirmationAttempts;
+    private DateTimeOffset holdUntil;
 
     public static bool IsTransitionActive { get; private set; }
 
@@ -109,7 +111,7 @@ public sealed class InstanceRotationController
         var input = new InstanceRotationInput(
             enabled,
             Svc.ClientState.TerritoryType,
-            CanStart(module),
+            CanStart(module) && !HoldForPot(module, now),
             TimeSpan.FromMinutes(module.Config.InstanceStayMinutes),
             module.Config.ShouldRotateWhenPopulationLow
             && populationProvider.IsConfirmedBelow(module.Config.MinimumInstancePopulation),
@@ -320,6 +322,7 @@ public sealed class InstanceRotationController
 
     public void Reset()
     {
+        holdUntil = default;
         stateMachine.Reset();
         nextPendingCheck = default;
         dailyRoutinesEnableNoticeShown = false;
@@ -355,6 +358,29 @@ public sealed class InstanceRotationController
 
         var value = remaining.Value < TimeSpan.Zero ? TimeSpan.Zero : remaining.Value;
         return value.TotalHours >= 1 ? value.ToString(@"hh\:mm\:ss") : value.ToString(@"mm\:ss");
+    }
+
+    private bool HoldForPot(AutomatorModule module, DateTimeOffset now)
+    {
+        if (stateMachine.State != InstanceRotationState.Monitoring
+            || dutyTimerProvider.CurrentRemaining is not { } remaining
+            || remaining <= TimeSpan.FromMinutes(5)
+            || !InstanceDutyTimerPolicy.HasStayDurationElapsed(remaining, TimeSpan.FromMinutes(module.Config.InstanceStayMinutes))
+            || module.RunMode == AutomatorRunMode.Completionist
+            || !(module.Config.ShouldPrepositionToPots || module.Config.ShouldPreferPotFates
+                 || module.RunMode == AutomatorRunMode.PotsAndTreasure))
+            return false;
+        if (now < holdUntil)
+            return true;
+
+        var pots = PotContext.Capture(module);
+        if (!PotRecovery.HoldRotation(remaining, pots.HasStartableLivePot,
+                PotTimingPolicy.ShouldPreposition(pots.Cycle, pots.Now, module.Config.PotSpawnLeadMinutes, pots.PotWorkEnabled),
+                pots.Cycle.PredictedNextSpawnAt - pots.Now))
+            return false;
+
+        holdUntil = now.AddSeconds(1);
+        return true;
     }
 
     private static unsafe bool CanStart(AutomatorModule module)

@@ -63,7 +63,8 @@ public class Automator
             ChainManager.Queues.Values.Select(queue => (queue.IsRunning, queue.QueueCount)));
     }
 
-    private static long lastFateDiagnosticAt;
+    private long lastFateDiagnosticAt;
+    private string? lastFateCandidates;
 
     public Activity? Activity { get; private set; } = null;
 
@@ -123,6 +124,19 @@ public class Automator
     private long? postActivityCombatSinceMs;
 
     private AutomatorModule? postActivityDefenseOwner;
+
+    internal bool WantsRsr()
+    {
+        var defense = PotFarm?.IsDefending == true || postActivityDefenseOwner != null;
+        var combat = defense && Svc.Condition[ConditionFlag.InCombat];
+        var attacked = combat && Svc.Objects.LocalPlayer is { IsDead: false } player
+            && Svc.Targets.Target is Dalamud.Game.ClientState.Objects.Types.IBattleNpc
+                { IsDead: false, IsTargetable: true } enemy && enemy.TargetObjectId == player.GameObjectId;
+        return PotRecovery.RequestRotation(IsPotWorkActive,
+            Activity is FateActivity or CriticalEncounter
+            && Activity is { state: ActivityState.Participating, RotationRequested: true },
+            defense, combat, attacked);
+    }
 
     public void PostUpdate(AutomatorModule module, IFramework framework)
     {
@@ -630,7 +644,7 @@ public class Automator
         return wanted ? new FateActivity(fate.Data, lifestream, vnav, module, fate) : null;
     }
 
-    private static FateActivity? FindFate(AutomatorModule module, Lifestream lifestream, VNavmesh vnav)
+    private FateActivity? FindFate(AutomatorModule module, Lifestream lifestream, VNavmesh vnav)
     {
         if (!module.TryGetModule<FatesModule>(out var source) || source == null)
         {
@@ -709,23 +723,24 @@ public class Automator
             if (now - lastFateDiagnosticAt > 10000)
             {
                 lastFateDiagnosticAt = now;
-                var live = Svc.Fates
-                    .Select(f => $"#{f.FateId} t={f.TimeRemaining}ms p={f.Progress}%")
-                    .ToArray();
-                var tracked = source.fates.Values
-                    .Select(f => $"#{f.Id} t={f.TimeRemaining}ms name={f.Name}")
-                    .ToArray();
-                Svc.Log.Info(
-                    $"FindFate returned no activity: live=[{string.Join(", ", live)}] " +
-                    $"tracked=[{string.Join(", ", tracked)}]");
+                var key = PotRecovery.CandidateKey(Svc.ClientState.TerritoryType,
+                    Svc.Fates.Select(f => (uint)f.FateId), source.fates.Values.Select(f => (uint)f.Id));
+                if (lastFateCandidates != key)
+                {
+                    lastFateCandidates = key;
+                    Svc.Log.Info($"FindFate returned no activity: {key}");
+                }
             }
         }
 
+        if (best != null)
+            lastFateCandidates = null;
         return best == null ? null : new FateActivity(best.Data, lifestream, vnav, module, best);
     }
 
     public void Refresh()
     {
+        lastFateCandidates = null;
         Triage.Reset();
         StopPotChestFarm("automator refreshed");
         potFarmBlockedUntilBuffEnds = false;
@@ -1031,12 +1046,19 @@ public class Automator
             && current.EventId == pad.EventId);
     }
 
+    private static bool NearRotationDeadline(AutomatorModule module)
+        => module.Config.ShouldAutoRotateInstance
+           && module.instanceRotation.CurrentInstanceTimeRemaining is { } left
+           && left <= TimeSpan.FromMinutes(5)
+           && InstanceDutyTimerPolicy.HasStayDurationElapsed(left, TimeSpan.FromMinutes(module.Config.InstanceStayMinutes));
+
     private static PotWaitActivity? FindPotWait(AutomatorModule module, Lifestream lifestream, VNavmesh vnav)
     {
         var pots = PotContext.Capture(module);
         if (module.RunMode == AutomatorRunMode.Completionist
             || (!module.Config.ShouldPrepositionToPots && module.RunMode != AutomatorRunMode.PotsAndTreasure)
             || !pots.PotWorkEnabled
+            || NearRotationDeadline(module)
             || pots.LivePot != 0
             || !PotTimingPolicy.ShouldPreposition(pots.Cycle, pots.Now, module.Config.PotSpawnLeadMinutes, true)
             || !PotZoneData.TryGetPotFate(pots.Cycle.PredictedNextPotFateId, out var pot))
@@ -1050,6 +1072,7 @@ public class Automator
         {
             var current = PotContext.Capture(module);
             return module.IsEnabled
+                   && !NearRotationDeadline(module)
                    && current.LivePot == 0
                    && current.Cycle.PredictedNextPotFateId == pot.Id
                    && PotTimingPolicy.ShouldPreposition(
@@ -1465,7 +1488,7 @@ public class Automator
             return;
         }
 
-        var attacker = TargetHelper.Enemies.FirstOrDefault(enemy => enemy.TargetObjectId == player.GameObjectId);
+        var attacker = TargetHelper.Enemies.FirstOrDefault(enemy => enemy.IsTargetable && !enemy.IsDead && enemy.TargetObjectId == player.GameObjectId);
         if (attacker == null)
         {
             return;
@@ -1492,7 +1515,7 @@ public class Automator
                     : $"Attacked while {(Activity == null ? "idle" : "waiting")}; fighting back against {attacker.Name}.");
         }
 
-        if (!PromeRotationController.IsRunning())
+        if (!module.Config.DirectRsrControl && !PromeRotationController.IsRunning())
         {
             PromeRotationController.StartWithoutAutoPull();
         }

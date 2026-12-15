@@ -299,6 +299,10 @@ public static class AggroAvoidanceNavigation
         StartPlanFromExistingPath(current.Vnav, path, current.Destination, current.Fly, zones, config);
     }
 
+    internal static bool IsBlockedRoute(Vector3 destination)
+        => avoidanceSuppressedDestination is { } blocked && Environment.TickCount64 < avoidanceSuppressedUntil
+           && IsSameDestination(blocked, destination);
+
     public static void Stop(VNavmesh? vnav = null)
     {
         CancelPending();
