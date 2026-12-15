@@ -55,7 +55,7 @@
           "tooltip": "自动轮换副本时用哪个插件的即刻退本命令退出当前蜃景岛"
         },
         "test_instance_entry": "测试进入副本",
-        "test_instance_entry_help": "站在蜃景岛外对应 NPC 旁，点击按钮即可按上面选择的区域直接申请进入。BOCCHI 会自动启用 DailyRoutines 的“自动跳过对话”和“特殊场景探索进入指令”模块。",
+        "test_instance_entry_help": "站在岛外对应 NPC 旁申请进入所选区域。BOCCHI 仅在需要时启用 DR 特殊场景探索进入指令，保留对话设置。",
         "auto_rotate_instance_leave_help": "自动退本使用 {0} 的即刻退本（{1}）。BOCCHI 不会自动开启这个功能，请先在 {0} 里手动开启。",
         "instance_stay_minutes": {
           "label": "岛内停留时间（分钟）",

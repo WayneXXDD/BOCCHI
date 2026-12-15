@@ -51,7 +51,7 @@
           "tooltip": "Which plugin's instant leave command BOCCHI uses to leave the current Occult Crescent instance during rotation"
         },
         "test_instance_entry": "Test instance entry",
-        "test_instance_entry_help": "Stand beside the matching NPC outside the Occult Crescent and click to request entry to the selected area. BOCCHI automatically enables DailyRoutines' AutoTalkSkip and FieldEntryCommand modules.",
+        "test_instance_entry_help": "Stand beside the NPC and request entry via DailyRoutines. BOCCHI enables the field entry command if needed and leaves dialogue settings unchanged.",
         "auto_rotate_instance_leave_help": "Leaving the instance uses {0}'s instant leave ({1}). BOCCHI does not enable it for you; turn it on in {0} first.",
         "instance_stay_minutes": {
           "label": "Time in instance (minutes)",

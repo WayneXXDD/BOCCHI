@@ -51,7 +51,7 @@
           "tooltip": "インスタンス更新時に、どのプラグインの即時退出コマンドで蜃気楼の島を退出するか"
         },
         "test_instance_entry": "インスタンス入場テスト",
-        "test_instance_entry_help": "蜃気楼の島の外で対応するNPCのそばに立ち、クリックすると選択したエリアへの入場を申請します。BOCCHIがDailyRoutinesのAutoTalkSkipとFieldEntryCommandを自動的に有効化します。",
+        "test_instance_entry_help": "島外の対応する NPC のそばで入場を申請します。必要な場合のみ DR の入場コマンドを有効にし、会話設定は変更しません。",
         "auto_rotate_instance_leave_help": "退出には{0}の即時退出（{1}）を使います。BOCCHIは自動で有効化しないため、先に{0}で有効にしてください。",
         "instance_stay_minutes": {
           "label": "滞在時間（分）",

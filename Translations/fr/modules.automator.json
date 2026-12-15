@@ -67,7 +67,7 @@
           "tooltip": "Active/Désactive la participation à la confrontation critique 'Face de griffes'."
         },
         "test_instance_entry": "Tester l'entrée dans l'instance",
-        "test_instance_entry_help": "Placez-vous près du PNJ correspondant à l'extérieur du Croissant occulte et cliquez pour demander l'entrée dans la zone sélectionnée. BOCCHI active automatiquement les modules AutoTalkSkip et FieldEntryCommand de DailyRoutines.",
+        "test_instance_entry_help": "Placez-vous près du PNJ pour demander à entrer. BOCCHI active la commande d’entrée de DailyRoutines si nécessaire et conserve vos réglages de dialogue.",
         "auto_rotate_instance_leave_help": "La sortie de l'instance utilise la sortie instantanée de {0} ({1}). BOCCHI ne l'active pas pour vous ; activez-la d'abord dans {0}.",
         "do_critical_encounters": {
           "label": "Faire les Confrontations Critiques",

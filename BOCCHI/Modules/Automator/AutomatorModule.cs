@@ -334,8 +334,17 @@ public class AutomatorModule : Module
         RequestEnabled(false);
     }
 
+    private void SetStartStage(string detail)
+    {
+        if (runState.Detail == detail)
+            return;
+        runState.SetStartingDetail(detail);
+        Svc.Log.Info($"Automation start: {detail}");
+    }
+
     private void BeginStartRequest()
     {
+        Svc.Log.Info($"Automation requested in territory {Svc.ClientState.TerritoryType}.");
         var vnavmesh = GetVnavmeshAvailability();
         var readiness = AutomatorStartPolicy.Evaluate(
             vnavmesh.IsAvailable,
@@ -364,7 +373,7 @@ public class AutomatorModule : Module
         vnavmeshFailureReported = false;
         Config.Enabled = true;
         startSideEffectsPrepared = false;
-        runState.SetStartingDetail(BOCCHI.Data.ZoneData.IsInOccultCrescent()
+        SetStartStage(BOCCHI.Data.ZoneData.IsInOccultCrescent()
             ? T("run_state.waiting_dependencies")
             : T("run_state.preparing_entry"));
     }
@@ -375,7 +384,7 @@ public class AutomatorModule : Module
             || navigation == null
             || !navigation.IsReady())
         {
-            runState.SetStartingDetail(T("run_state.waiting_vnavmesh"));
+            SetStartStage(T("run_state.waiting_vnavmesh"));
             return false;
         }
 
@@ -383,7 +392,7 @@ public class AutomatorModule : Module
             || lifestream == null
             || !lifestream.IsReady())
         {
-            runState.SetStartingDetail(T("run_state.waiting_lifestream"));
+            SetStartStage(T("run_state.waiting_lifestream"));
             return false;
         }
 
@@ -399,7 +408,7 @@ public class AutomatorModule : Module
 
         if (!BOCCHI.Data.ZoneData.IsInOccultCrescent())
         {
-            runState.SetStartingDetail(T("run_state.preparing_entry"));
+            SetStartStage(T("run_state.preparing_entry"));
             if (!instanceRotation.TryStartFromOutside(this))
             {
                 FailStartRequest(T("run_state.entry_request_failed"));
@@ -415,6 +424,7 @@ public class AutomatorModule : Module
             return false;
         }
 
+        Svc.Log.Info("Automation started inside Occult Crescent.");
         runState.CompleteStart();
         Svc.Chat.Print(T("messages.on"));
         return true;
@@ -431,6 +441,7 @@ public class AutomatorModule : Module
             PromeRotationController.Stop();
         }
         startSideEffectsPrepared = false;
+        Svc.Log.Warning($"Automation failed to start: {reason}");
         runState.FailStart(reason);
         PluginConfig.Save();
     }

@@ -218,7 +218,9 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
     {
         var automator = Plugin.Modules.GetModule<AutomatorModule>();
         var snapshot = GetOperationSnapshot(automator);
-        if (ImGui.GetContentRegionAvail().X < LuminTheme.S(700f))
+        var drWidth = DrButtonWidth();
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        if (ImGui.GetContentRegionAvail().X < LuminTheme.S(700f) + 2f * (drWidth + spacing))
         {
             DrawNarrowCommandBar(automator, snapshot);
             return;
@@ -237,7 +239,7 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
             ImGui.TableSetupColumn(
                 "Commands",
                 ImGuiTableColumnFlags.WidthFixed,
-                startWidth + stopWidth + ImGui.GetStyle().ItemSpacing.X);
+                startWidth + stopWidth + 2f * drWidth + 3f * spacing);
 
             ImGui.TableNextColumn();
             DrawAreaStatus();
@@ -249,6 +251,8 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
             DrawAutomatorButton(automator, "Full", startWidth);
             ImGui.SameLine();
             DrawStopAllButton(automator, snapshot, stopWidth);
+            ImGui.SameLine();
+            DrawFullDrButtons(drWidth, true);
 
             // Settings and the compact toggle live in the title bar (cog and
             // compress icons). Repeating them here as a gear and a second
@@ -284,9 +288,15 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
             ImGui.EndTable();
         }
 
+        var available = ImGui.GetContentRegionAvail().X;
+        var drWidth = DrButtonWidth();
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
         DrawAutomatorButton(automator, "FullNarrow", LuminTheme.S(140f));
         ImGui.SameLine();
         DrawStopAllButton(automator, snapshot, LuminTheme.S(108f));
+        if (available >= LuminTheme.S(140f) + LuminTheme.S(108f) + 2f * drWidth + 3f * spacing)
+            ImGui.SameLine();
+        DrawFullDrButtons(MathF.Min(available, drWidth), available >= 2f * drWidth + spacing);
         if (!string.IsNullOrWhiteSpace(snapshot.Detail))
         {
             ImGui.PushStyleColor(ImGuiCol.Text, BocchiUi.GetStatusColor(snapshot.State));
@@ -294,6 +304,21 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
             ImGui.PopStyleColor();
         }
         ImGui.Separator();
+    }
+
+    private static float DrButtonWidth() =>
+        MathF.Ceiling(MathF.Max(ImGui.CalcTextSize(EnableDrLabel).X, ImGui.CalcTextSize(DisableDrLabel).X)
+            + LuminTheme.S(24f));
+
+    private static void DrawFullDrButtons(float width, bool inline)
+    {
+        if (LuminWidgets.PrimaryButton(EnableDrLabel, width: width))
+            SetRequiredDrModules(true);
+        if (inline)
+            ImGui.SameLine();
+        if (LuminWidgets.PrimaryButton(DisableDrLabel, width: width,
+                backgroundOverride: new Vector4(0.58f, 0.20f, 0.18f, 1f), textOverride: LuminTheme.White))
+            SetRequiredDrModules(false);
     }
 
     private void DrawCompactCommandBar()

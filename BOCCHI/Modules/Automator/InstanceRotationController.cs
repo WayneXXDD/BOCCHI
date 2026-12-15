@@ -44,6 +44,7 @@ public sealed class InstanceRotationController
     private bool pendingExitCommand;
     private bool dailyRoutinesEnableNoticeShown;
     private DateTimeOffset nextDailyRoutinesModuleCheck;
+    private DateTimeOffset nextPendingCheck;
     private DateTimeOffset? entryCommandDispatchedAt;
     private DateTimeOffset nextEntryConfirmationAttemptAt;
     private int entryConfirmationAttempts;
@@ -199,6 +200,7 @@ public sealed class InstanceRotationController
             return false;
         }
 
+        Svc.Log.Info($"Preparing initial entry: {command}");
         pendingEntryCommand = command;
         pendingEntryMessageKey = "messages.rotation.initial_entry";
         IsTransitionActive = true;
@@ -208,10 +210,19 @@ public sealed class InstanceRotationController
 
     public DailyRoutinesModuleStatus EnsureDailyRoutinesCommandModules(AutomatorModule module)
     {
+        var pending = pendingExitCommand || pendingEntryCommand != null;
+        var now = DateTimeOffset.UtcNow;
+        if (pending && now < nextPendingCheck)
+            return DailyRoutinesModuleStatus.Enabling;
+
         var status = DailyRoutinesModuleBridge.EnsureRequiredModules();
+        nextPendingCheck = pending && status == DailyRoutinesModuleStatus.Enabling
+            ? now + TimeSpan.FromMilliseconds(250)
+            : default;
         if (status == DailyRoutinesModuleStatus.Enabling && !dailyRoutinesEnableNoticeShown)
         {
             dailyRoutinesEnableNoticeShown = true;
+            Svc.Log.Info("Waiting for DR /pdrfe registration.");
             Svc.Chat.Print(module.T("messages.rotation.modules_enabling"));
         }
         else if (status == DailyRoutinesModuleStatus.Ready)
@@ -310,6 +321,8 @@ public sealed class InstanceRotationController
     public void Reset()
     {
         stateMachine.Reset();
+        nextPendingCheck = default;
+        dailyRoutinesEnableNoticeShown = false;
         populationProvider.Reset();
         dutyTimerProvider.Reset();
         pendingExitCommand = false;
@@ -454,7 +467,7 @@ public sealed class InstanceRotationController
         // Re-entry still needs the DailyRoutines entry modules above, so only
         // leave once both sides of the rotation are available.
         var leaveProvider = module.Config.InstanceLeaveProvider;
-        if (!leaveProvider.IsLoaded())
+        if (!leaveProvider.IsLoaded() || !DailyRoutinesModuleBridge.CanLeave(leaveProvider))
         {
             pendingExitCommand = false;
             FailLeaveUnavailable(module);
@@ -463,6 +476,7 @@ public sealed class InstanceRotationController
 
         pendingExitCommand = false;
         PrepareForTransition(module);
+        Svc.Log.Info($"Sending instance exit: {leaveProvider.GetLeaveCommand()}");
         Chat.ExecuteCommand(leaveProvider.GetLeaveCommand());
         Svc.Chat.Print(module.T("messages.rotation.exit"));
         return true;
@@ -494,7 +508,23 @@ public sealed class InstanceRotationController
         var messageKey = pendingEntryMessageKey ?? "messages.rotation.entry";
         pendingEntryCommand = null;
         pendingEntryMessageKey = null;
-        Chat.ExecuteCommand(command);
+        Svc.Log.Info($"Dispatching instance entry: {command}");
+        bool accepted;
+        try
+        {
+            accepted = Svc.Commands.ProcessCommand(command);
+        }
+        catch (Exception ex)
+        {
+            Svc.Log.Warning(ex, $"Entry command failed: {command}");
+            accepted = false;
+        }
+        if (!accepted)
+        {
+            stateMachine.Fail("entry_command_unavailable");
+            Svc.Chat.PrintError(module.T("messages.rotation.entry_unavailable"));
+            return false;
+        }
         entryCommandDispatchedAt = DateTimeOffset.UtcNow;
         nextEntryConfirmationAttemptAt = entryCommandDispatchedAt.Value;
         entryConfirmationAttempts = 0;

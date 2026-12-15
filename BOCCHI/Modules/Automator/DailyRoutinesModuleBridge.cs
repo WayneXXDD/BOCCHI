@@ -1,6 +1,5 @@
 using ECommons.DalamudServices;
 using Dalamud.Plugin.Ipc.Exceptions;
-using ECommons.Automation;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,10 +14,8 @@ public enum DailyRoutinesModuleStatus
 }
 
 /// <summary>
-/// Enables the DailyRoutines modules that own the instance entry commands.
-/// Leaving the duty uses Omni's 即刻退本, which the user enables in Omni. The
-/// module names and IPC signatures are from DailyRoutines 2.1.7.0's public
-/// PluginIPC contract.
+/// DR 2.3.2 entry is available when its dedicated command is registered.
+/// Dialogue handling remains under the user's control.
 /// </summary>
 public static class DailyRoutinesModuleBridge
 {
@@ -28,17 +25,32 @@ public static class DailyRoutinesModuleBridge
     public const string PluginInternalName = "DailyRoutines";
     public const string IsModuleEnabledIpcName = "DailyRoutines.IsModuleEnabled";
     public const string LoadModuleIpcName = "DailyRoutines.LoadModule";
-    public const string AutoTalkSkipModuleName = "AutoTalkSkip";
-    public const string FieldEntryCommandModuleName = "FieldEntryCommand";
+    public const string FieldEntryCommandModuleName = "m_23f455a4";
+    public const string LeaveDutyModuleId = "m_9847479d";
+    public const string EntryCommand = "/pdrfe";
 
-    // Load prerequisites first. FieldEntryCommand declares AutoTalkSkip as its
-    // prerequisite, so it is not requested until AutoTalkSkip reports ready.
     public static IReadOnlyList<string> RequiredModuleNames { get; } =
-        new[]
+        new[] { FieldEntryCommandModuleName };
+
+    public static bool CanLeave(InstanceLeaveProvider provider)
+    {
+        if (provider != InstanceLeaveProvider.DailyRoutines)
+            return true;
+
+        try
         {
-            AutoTalkSkipModuleName,
-            FieldEntryCommandModuleName,
-        };
+            var enabled = Svc.PluginInterface.GetIpcSubscriber<string, bool?>(IsModuleEnabledIpcName)
+                .InvokeFunc(LeaveDutyModuleId);
+            if (enabled == true)
+                return true;
+            Svc.Log.Warning($"DR leave module {LeaveDutyModuleId} disabled or unavailable.");
+        }
+        catch (Exception ex)
+        {
+            Svc.Log.Warning(ex, "Could not verify DR leave module before rotation.");
+        }
+        return false;
+    }
 
     public static bool IsLoaded => Svc.PluginInterface.InstalledPlugins.Any(plugin =>
         string.Equals(plugin.InternalName, PluginInternalName, StringComparison.OrdinalIgnoreCase)
@@ -66,6 +78,13 @@ public static class DailyRoutinesModuleBridge
 
         try
         {
+            // A working /pdrfe is sufficient even when the optional DR IPC is unavailable.
+            if (Svc.Commands.Commands.ContainsKey(EntryCommand))
+            {
+                loadRequestedAt.Clear();
+                return DailyRoutinesModuleStatus.Ready;
+            }
+
             var isEnabled = Svc.PluginInterface
                 .GetIpcSubscriber<string, bool?>(IsModuleEnabledIpcName);
             var loadModule = Svc.PluginInterface
@@ -74,18 +93,18 @@ public static class DailyRoutinesModuleBridge
 
             foreach (var moduleName in RequiredModuleNames)
             {
-                var enabled = isEnabled.InvokeFunc(moduleName);
+                bool? enabled;
+                try
+                {
+                    enabled = isEnabled.InvokeFunc(moduleName);
+                }
+                catch (IpcNotReadyError)
+                {
+                    enabled = null;
+                }
+                // Module activation can precede command registration by several frames.
                 if (enabled == true)
-                {
-                    loadRequestedAt.Remove(moduleName);
-                    continue;
-                }
-
-                if (enabled == null)
-                {
-                    Svc.Log.Warning($"DailyRoutines module was not found: {moduleName}");
-                    return DailyRoutinesModuleStatus.Unavailable;
-                }
+                    return DailyRoutinesModuleStatus.Enabling;
 
                 if (!loadRequestedAt.TryGetValue(moduleName, out var requestedAt)
                     || now - requestedAt >= RetryInterval)
@@ -94,7 +113,7 @@ public static class DailyRoutinesModuleBridge
                     var ipcAccepted = false;
                     try
                     {
-                        ipcAccepted = loadModule.InvokeFunc(moduleName, true);
+                        ipcAccepted = enabled == false && loadModule.InvokeFunc(moduleName, true);
                     }
                     catch (IpcNotReadyError)
                     {
@@ -105,8 +124,7 @@ public static class DailyRoutinesModuleBridge
                     var commandFallback = false;
                     if (ShouldUseCommandFallback(ipcAccepted))
                     {
-                        Chat.ExecuteCommand(GetLoadCommand(moduleName));
-                        commandFallback = true;
+                        commandFallback = Svc.Commands.ProcessCommand(GetLoadCommand(moduleName));
                     }
 
                     Svc.Log.Info(

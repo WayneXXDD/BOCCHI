@@ -2512,8 +2512,12 @@ Assert(DailyRoutinesModuleBridge.PluginInternalName == "DailyRoutines"
        && DailyRoutinesModuleBridge.IsModuleEnabledIpcName == "DailyRoutines.IsModuleEnabled"
        && DailyRoutinesModuleBridge.LoadModuleIpcName == "DailyRoutines.LoadModule"
        && DailyRoutinesModuleBridge.RequiredModuleNames.SequenceEqual(
-           new[] { "AutoTalkSkip", "FieldEntryCommand" }),
-    "Instance rotation must only enable the DailyRoutines modules for dialogue and entry; Omni owns leaving.");
+           new[] { "m_23f455a4" })
+       && DailyRoutinesModuleBridge.EntryCommand == "/pdrfe"
+       && DailyRoutinesModuleBridge.LeaveDutyModuleId == "m_9847479d"
+       && DailyRoutinesModuleBridge.CanLeave(InstanceLeaveProvider.Omni)
+       && DailyRoutinesModuleBridge.CanLeave(InstanceLeaveProvider.XszToolbox),
+    "DR entry must leave dialogue alone. Non-DR leave providers must not require the DR leave module.");
 var invalidDailyRoutinesModuleRejected = false;
 try
 {
@@ -2523,7 +2527,7 @@ catch (ArgumentException)
 {
     invalidDailyRoutinesModuleRejected = true;
 }
-Assert(DailyRoutinesModuleBridge.GetLoadCommand("FieldEntryCommand") == "/pdr load FieldEntryCommand"
+Assert(DailyRoutinesModuleBridge.GetLoadCommand(DailyRoutinesModuleBridge.FieldEntryCommandModuleName) == "/pdr load m_23f455a4"
        && invalidDailyRoutinesModuleRejected,
     "DailyRoutines load commands must use /pdr load and reject an empty module name.");
 Assert(!DailyRoutinesModuleBridge.ShouldUseCommandFallback(ipcAccepted: true)
@@ -2531,6 +2535,9 @@ Assert(!DailyRoutinesModuleBridge.ShouldUseCommandFallback(ipcAccepted: true)
     "DailyRoutines command fallback must run only when the IPC load request was not accepted.");
 var dailyRoutinesBridgeSource = File.ReadAllText(Path.Combine(
     "BOCCHI", "Modules", "Automator", "DailyRoutinesModuleBridge.cs"));
+Assert(!dailyRoutinesBridgeSource.Contains("AutoTalkSkip", StringComparison.Ordinal)
+       && dailyRoutinesBridgeSource.Contains("Svc.Commands.Commands.ContainsKey(EntryCommand)", StringComparison.Ordinal),
+    "A registered entry command must work without DR dialogue automation.");
 Assert(dailyRoutinesBridgeSource.Contains(
            "public static string GetLoadCommand(string moduleName)",
            StringComparison.Ordinal)
@@ -2546,7 +2553,9 @@ Assert(instanceRotationControllerSource.Contains("pendingExitCommand", StringCom
            "EnsureDailyRoutinesCommandModules(module)",
            StringComparison.Ordinal),
     "Instant exit must remain pending until every required DailyRoutines module reports ready.");
-Assert(instanceRotationControllerSource.Contains("leaveProvider.IsLoaded()", StringComparison.Ordinal)
+Assert(instanceRotationControllerSource.Contains("DailyRoutinesModuleBridge.CanLeave(leaveProvider)", StringComparison.Ordinal)
+       && instanceRotationControllerSource.Contains("Svc.Commands.ProcessCommand(command)", StringComparison.Ordinal)
+       && instanceRotationControllerSource.Contains("leaveProvider.IsLoaded()", StringComparison.Ordinal)
        && instanceRotationControllerSource.Contains("module.Config.InstanceLeaveProvider.IsLoaded()", StringComparison.Ordinal)
        && instanceRotationControllerSource.Contains("Chat.ExecuteCommand(leaveProvider.GetLeaveCommand());", StringComparison.Ordinal)
        && instanceRotationControllerSource.Contains("messages.rotation.leave_unavailable", StringComparison.Ordinal),
