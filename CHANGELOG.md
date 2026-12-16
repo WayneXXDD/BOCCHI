@@ -1,3 +1,9 @@
+# 3.6.4.11
+
+- Dismount before pot self-defense and reset navigation after combat.
+- Track progress across pot detours, suppress redundant paths, and bound native route fallback.
+- Report mounted stall time before resetting the timer.
+
 # 3.6.4.10
 
 - Skip stalled coffer pads, retry blocked pot routes twice, and defer timed rotation for imminent pots when time allows.

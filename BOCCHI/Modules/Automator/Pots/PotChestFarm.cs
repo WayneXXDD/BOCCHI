@@ -139,9 +139,12 @@ public sealed class PotChestFarm
     private bool hasOpenedChest;
 
     private bool defending;
-    internal bool IsDefending => defending;
+    internal bool IsDefending => defending && !Svc.Condition[ConditionFlag.Mounted];
+    private readonly PotDefenseMount defenseMount = new();
     private PotSearchProgress search = new();
-    private readonly PotDetourBudget detours = new();
+    private PotDetourBudget detours = new();
+    private PotPassage passage = new();
+    private bool passing;
     private Vector3? meshGoal;
 
     private ulong? openTargetId;
@@ -346,10 +349,19 @@ public sealed class PotChestFarm
         if (!defending)
         {
             defending = true;
-            StopMoving(vnav);
+            StopMoving(vnav, blocked: true);
             module.SetAiProviderEnabled(true);
-            Svc.Log.Info("[Pots] Attacked during the coffer farm; fighting back.");
+            Svc.Log.Info("[Pots] Attacked during the coffer farm; starting defense.");
         }
+
+        var mounted = Svc.Condition[ConditionFlag.Mounted];
+        if (defenseMount.Request(mounted, Environment.TickCount64))
+        {
+            BocchiActions.TryUnmount();
+            Svc.Log.Debug("[Pots] Requested combat dismount; waiting for confirmation.");
+        }
+        if (mounted)
+            return true;
 
         if (EzThrottler.Throttle("Pots.SelfDefense", 1000))
         {
@@ -378,6 +390,12 @@ public sealed class PotChestFarm
         }
 
         defending = false;
+        defenseMount.Request(false, 0);
+        detours = new PotDetourBudget();
+        passage = new PotPassage();
+        passing = false;
+        settledAt = null;
+        Svc.Log.Debug("[Pots] Defense ended; resume from current position.");
         PromeRotationController.Stop();
         module.SetAiProviderEnabled(false);
         route.Reset();
@@ -1346,7 +1364,7 @@ public sealed class PotChestFarm
             if (EzThrottler.Throttle("Pots.Mount", 3000))
             {
                 StopMoving(vnav);
-                Plugin.Chain.Submit(ChainHelper.MountChain(() => IsFinished || !module.IsEnabled));
+                Plugin.Chain.Submit(ChainHelper.MountChain(() => IsFinished || defending || Svc.Condition[ConditionFlag.InCombat] || !module.IsEnabled));
                 return;
             }
         }
@@ -1367,7 +1385,7 @@ public sealed class PotChestFarm
         lastPathIssuedAt = now;
 
         // Coffers can sit just off the navmesh; walk the last stretch straight.
-        if (!detours.Retrying && !route.WalkedIn && PotApproach.CanWalkIn(distance, target.Y - player.Position.Y, !moving, sameDestination))
+        if (!passing && !detours.Retrying && !route.WalkedIn && PotApproach.CanWalkIn(distance, target.Y - player.Position.Y, !moving, sameDestination))
         {
             route.WalkedIn = true;
             vnav.FollowPath([player.Position, target], false);
@@ -1376,8 +1394,13 @@ public sealed class PotChestFarm
 
         // Retry the real point once when a mesh snap stopped short.
         var snapped = route.Retries == 1 ? target : SnapToMesh(vnav, target);
+        if (passing)
+        {
+            AggroAvoidanceNavigation.PathfindAndMoveToUnmodified(vnav, snapped, false);
+            return;
+        }
         meshGoal = snapped;
-        AggroAvoidanceNavigation.PathfindAndMoveTo(vnav, snapped, false);
+        AggroAvoidanceNavigation.PathfindPot(vnav, snapped);
     }
 
     private static Vector3 PathablePosition(Vector3 position, float playerY)
@@ -1426,15 +1449,31 @@ public sealed class PotChestFarm
 
     private bool ExhaustedPaths(VNavmesh vnav, Vector3 target, float distance, DateTimeOffset now)
     {
-        if (detours.Waiting(target, now))
-            return false;
-        if (meshGoal is { } goal && AggroAvoidanceNavigation.IsBlockedRoute(goal))
+        var activePass = passage.Active(target, now);
+        if (passing && !activePass)
         {
             StopMoving(vnav, blocked: true);
             route.Reset();
-            var exhausted = detours.Exhausted(target, now);
-            Svc.Log.Info(exhausted ? "[Pots] Blocked route exhausted." : "[Pots] Blocked route stopped; retrying in 2s.");
-            return exhausted;
+            passing = false;
+        }
+        if (!passing && detours.Waiting(target, now))
+            return false;
+        if (meshGoal is { } goal && AggroAvoidanceNavigation.IsBlockedRoute(goal))
+        {
+            var circling = AggroAvoidanceNavigation.PotCircling(goal);
+            StopMoving(vnav, blocked: true);
+            route.Reset();
+            if (circling || detours.Exhausted(target, now, distance))
+            {
+                if (!passage.Begin(target, now))
+                    return true;
+                passing = true;
+                detours = new PotDetourBudget();
+                Svc.Log.Info("[Pots] Repeated blocked detours; using original vnavmesh for up to 15s.");
+            }
+            else
+                Svc.Log.Info("[Pots] Blocked route stopped; retrying in 2s.");
+            return false;
         }
         var paused = Automator.IsChainActive || ninjaHide.IsHolding || Player.IsCasting;
         var decision = route.Observe(target, distance, now, paused, Player.IsMoving);

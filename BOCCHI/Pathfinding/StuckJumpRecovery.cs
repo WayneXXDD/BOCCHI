@@ -117,10 +117,10 @@ public static class StuckJumpRecovery
         if (Svc.Condition[ConditionFlag.Mounted])
         {
             Actions.TryUnmount();
-            lastMoveAt = now;
             Svc.Log.Warning(
                 $"Navigation made no progress for {(now - lastMoveAt) / 1000d:F1}s while mounted; " +
                 "dismounting to unstick the route.");
+            lastMoveAt = now;
             return;
         }
 

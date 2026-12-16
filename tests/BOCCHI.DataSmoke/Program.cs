@@ -3426,6 +3426,7 @@ CarrotCombatChecks.Run();
 CarrotUseChecks.Run();
 PotApproachChecks.Run();
 PotRecoveryChecks.Run();
+PotTravelChecks.Run();
 Carrot43Checks.Run();
 CarrotSafetyChecks.Run();
 CarrotQueueChecks.Run();

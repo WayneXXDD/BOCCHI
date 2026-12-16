@@ -1,4 +1,5 @@
 using BOCCHI.Data;
+using BOCCHI.Modules.Automator.Pots;
 using BOCCHI.Modules.AggroRange;
 using ECommons.DalamudServices;
 using Ocelot.IPC;
@@ -39,7 +40,8 @@ public static class AggroAvoidanceNavigation
         bool Avoided,
         List<Vector3>? FallbackPath,
         Vector3 LastProgressPosition,
-        long LastProgressAt);
+        long LastProgressAt,
+        PotTravel? Travel = null);
 
     private const float SameDestinationDistanceSquared = 1f;
     private const long NavigationStartGraceMs = 2500;
@@ -75,6 +77,16 @@ public static class AggroAvoidanceNavigation
         Stop();
         return vnav.PathfindAndMoveTo(destination, fly);
     }
+
+    internal static void PathfindPot(VNavmesh vnav, Vector3 destination)
+    {
+        if (PathfindAndMoveTo(vnav, destination, false) && active is { Travel: null } leg
+            && IsSameDestination(leg.Destination, destination))
+            active = leg with { Travel = new PotTravel(leg.LastProgressPosition, destination, leg.SubmittedAt) };
+    }
+
+    internal static bool PotCircling(Vector3 goal)
+        => active is { Travel.Blocked: true } leg && IsSameDestination(goal, leg.Destination);
 
     public static bool PathfindAndMoveTo(VNavmesh vnav, Vector3 destination, bool fly)
     {
@@ -238,7 +250,9 @@ public static class AggroAvoidanceNavigation
         var navigationActive = IsNavigationActive(current.Vnav);
         if (navigationActive
             && Svc.Objects.LocalPlayer is { } currentPlayer
-            && RecoverStalledAvoidance(current, currentPlayer.Position, now))
+            && (current.Travel is { } travel
+                ? CheckPotProgress(current, travel, currentPlayer.Position, now)
+                : RecoverStalledAvoidance(current, currentPlayer.Position, now)))
         {
             return;
         }
@@ -372,6 +386,7 @@ public static class AggroAvoidanceNavigation
             true,
             true,
             remainingPath.ToList());
+        active?.Travel?.Replanned();
         lastReplanAt = Environment.TickCount64;
     }
 
@@ -427,6 +442,12 @@ public static class AggroAvoidanceNavigation
             {
                 return;
             }
+            var travel = active?.Travel;
+            if (travel != null && PotTravel.Equivalent(completed.Vnav.GetWaypoints(), route))
+            {
+                retrySuppressedUntil = Environment.TickCount64 + 2500;
+                return;
+            }
 
             completed.Vnav.FollowPath(route, completed.Fly);
             var now = Environment.TickCount64;
@@ -439,7 +460,7 @@ public static class AggroAvoidanceNavigation
                 true,
                 completed.FallbackPath,
                 playerPosition,
-                now);
+                now, travel);
             debugPath = route;
             retrySuppressedUntil = 0;
             if (result.Avoided)
@@ -535,6 +556,16 @@ public static class AggroAvoidanceNavigation
         }
 
         return result;
+    }
+
+    private static bool CheckPotProgress(ActiveRoute leg, PotTravel travel, Vector3 position, long now)
+    {
+        if (travel.Blocked) return true;
+        if (!travel.Circling(position, now)) return false;
+        CancelPending();
+        travel.Blocked = true;
+        SuppressAvoidance(leg.Destination, BlockedCorridorSuppressionMs);
+        return true;
     }
 
     private static bool RecoverStalledAvoidance(

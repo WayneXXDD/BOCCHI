@@ -40,6 +40,7 @@ public sealed class PotDetourBudget
 {
     private Vector3? destination;
     private int failures;
+    private float lastBlockedDistance = float.MaxValue;
     private DateTimeOffset resumeAt;
 
     public bool Retrying => failures > 0;
@@ -49,13 +50,19 @@ public sealed class PotDetourBudget
         if (destination is { } previous && Vector3.DistanceSquared(previous, target) > 4f)
         {
             failures = 0;
+            lastBlockedDistance = float.MaxValue;
             destination = null;
         }
         return Retrying && now < resumeAt;
     }
 
-    public bool Exhausted(Vector3 target, DateTimeOffset now)
+    public bool Exhausted(Vector3 target, DateTimeOffset now, float distance = float.MaxValue)
     {
+        if (distance < lastBlockedDistance - 1.5f)
+        {
+            lastBlockedDistance = distance;
+            failures = 0;
+        }
         destination ??= target;
         resumeAt = now.AddSeconds(2);
         return ++failures > 2;
