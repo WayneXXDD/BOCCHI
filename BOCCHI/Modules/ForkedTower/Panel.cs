@@ -36,7 +36,7 @@ public class Panel
                 return;
             }
 
-            BocchiUi.SectionHeading("采集诊断");
+            BocchiUi.SectionHeading("採集診斷");
             OcelotUi.LabelledValue(module.T("panel.dynamic_event_id"), eventId);
             var state = OcelotUi.LabelledValue(module.T("panel.tower_id"), module.TowerRun.Hash);
             if (state == UiState.Hovered)
@@ -45,7 +45,7 @@ public class Panel
             }
             OcelotUi.LabelledValue(module.T("panel.unmapped_traps"), module.TowerRun.DiscoveredUnmappedTrapCount);
 
-            if (eventId != 0 && ImGui.Button($"保存并复制当前塔采集数据##tower-run-capture-{eventId}"))
+            if (eventId != 0 && ImGui.Button($"儲存並複製目前塔採集資料##tower-run-capture-{eventId}"))
             {
                 try
                 {
@@ -65,10 +65,10 @@ public class Panel
                 return;
             }
 
-            ImGui.TextWrapped($"已保存：{capture.Path}");
+            ImGui.TextWrapped($"已儲存: {capture.Path}");
             if (!string.IsNullOrEmpty(capture.ClipboardError))
             {
-                ImGui.TextWrapped($"剪贴板复制失败：{capture.ClipboardError}");
+                ImGui.TextWrapped($"剪貼簿複製失敗: {capture.ClipboardError}");
             }
         });
     }

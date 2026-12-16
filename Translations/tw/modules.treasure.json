@@ -1,0 +1,132 @@
+{
+  "modules": {
+    "treasure": {
+      "config": {
+        "title": "寶箱設定",
+        "draw_line_to_bronze_chests": {
+          "label": "繪製青銅寶箱指引線",
+          "tooltip": "非戰鬥狀態下, 從角色位置向附近的青銅寶箱繪製指引線"
+        },
+        "draw_line_to_silver_chests": {
+          "label": "繪製白銀寶箱指引線",
+          "tooltip": "非戰鬥狀態下, 從角色位置向附近的白銀寶箱繪製指引線"
+        },
+        "show_hunt_button": {
+          "label": "顯示寶藏搜尋按鈕"
+        },
+        "show_spirit_pot_prediction": {
+          "label": "顯示撒嬌罐寶藏預測",
+          "tooltip": "根據撒嬌罐給出的方向和距離, 在北島路線圖上顯示預測範圍與候選點"
+        },
+        "cast_treasure_sight_before_hunt": {
+          "label": "首次開始尋寶時使用魔尋寶",
+          "tooltip": "本地圖寶箱數量尚未初始化時, 自動下坐騎, 切換自由人, 使用魔尋寶並恢復原輔助職, 已初始化後不重複刷新"
+        },
+        "cast_treasure_sight_upon_return": {
+          "label": "返回時補充初始化魔尋寶",
+          "tooltip": "僅當本地圖寶箱數量尚未初始化時, 在返回起點後使用一次魔尋寶, 不會每次返回都刷新"
+        },
+        "show_percentage_active_treasure_count": {
+          "label": "以百分比顯示寶箱",
+          "tooltip": "在總數量旁顯示目前寶箱的百分比"
+        },
+        "treasure_sight_every_n_locations": {
+          "label": "每 N 個點放一次尋寶術",
+          "tooltip": "尋寶途中每檢查設定的個寶箱點就重新放一次尋寶術. 0 為不放."
+        },
+        "hunt_silver_chests_only": {
+          "label": "只找銀箱",
+          "tooltip": "尋寶路線只包含銀寶箱的點位. 北島路線沒有寶箱類型, 這項在北島不生效."
+        },
+        "skip_unsafe_treasure_windows": {
+          "label": "南島危險時段暫停",
+          "tooltip": "南島夜間 (艾歐澤亞時間 22:30 到 4:00)或危險天氣時, 走完目前這個點後原地等待, 安全後再繼續."
+        },
+        "return_to_base_camp_after_hunt": {
+          "label": "尋寶結束後回營地",
+          "tooltip": "路線走完或寶箱已經開完時自動返回營地."
+        },
+        "play_sound_on_hunt_complete": {
+          "label": "尋寶結束時提示音",
+          "tooltip": "路線走完或寶箱已經開完時播放提示音."
+        },
+        "hunt_min_bronze_percent": {
+          "label": "自動尋寶的銅箱最低比例 (%)",
+          "tooltip": "活動間隙自動尋寶時, 銅箱數量 (滿 30 個)至少達到這個比例才開始, 銅箱和銀箱有一個達到即可."
+        },
+        "hunt_min_silver_percent": {
+          "label": "自動尋寶的銀箱最低比例 (%)",
+          "tooltip": "活動間隙自動尋寶時, 銀箱數量 (滿 8 個)至少達到這個比例才開始, 開啟只找銀箱時只看銀箱."
+        },
+        "use_south_horn_authored_route": {
+          "label": "南島使用預設尋寶路線",
+          "tooltip": "在新月島南島按上游作者整理的分區順序巡箱 (營地, 流浪者庇護所, 晶石洞窟, 長老林, 石沼), 而不是每次重新計算. 可在尋寶面板選擇起始區域."
+        },
+        "use_ninja_hide_on_dangerous_routes": {
+          "label": "危險路段使用忍者隱遁",
+          "tooltip": "尋寶或魔法罐找箱途中附近有知識等級過高的怪時, 下坐騎, 切到忍者套裝並使用隱遁透過, 遠離後解除隱遁並換回原套裝. 能看穿隱遁的 Haunt 類怪物不計入威脅."
+        },
+        "use_occult_sprint_while_hidden": {
+          "label": "隱遁時使用輔助盜賊的衝刺",
+          "tooltip": "隱遁期間臨時切到輔助盜賊並使用其衝刺, 開箱前會換回原輔助職業."
+        },
+        "ninja_gearset_number": {
+          "label": "忍者套裝編號",
+          "tooltip": "需要隱遁時切換到的套裝編號 (與遊戲套裝列表一致, 從 1 開始). 填 0 表示不切換, 此時只有目前已是忍者才會隱遁."
+        },
+        "knowledge_hide_offset": {
+          "label": "隱遁知識等級偏移",
+          "tooltip": "怪的知識等級達到\"你的知識等級 + 偏移\"時視為威脅. 調高則只躲更強的怪."
+        },
+        "knowledge_threat_enter_distance": {
+          "label": "進入隱遁距離",
+          "tooltip": "威脅怪進入這個距離時開始隱遁, 騎乘時額外 +5 碼."
+        },
+        "knowledge_threat_exit_distance": {
+          "label": "解除隱遁距離",
+          "tooltip": "所有威脅怪離開這個距離 2.5 秒後才解除隱遁, 重新上坐騎至少要離開 35 碼."
+        }
+      },
+      "panel": {
+        "title": "寶箱",
+        "none": "附近沒有寶箱.",
+        "detecting_title": "正在偵測寶箱",
+        "detecting_detail": "首次讀取寶箱數量後會在這裡顯示.",
+        "hunt": {
+          "title": "寶箱獵人",
+          "distance_node": "距目前目標",
+          "start": "啟動",
+          "stop": "停止",
+          "start_mode": "起點模式",
+          "nearest_start": "最近接入",
+          "manual_start": "指定起點",
+          "start_number": "起點編號",
+          "show_map": "顯示路線圖",
+          "hide_map": "收起路線圖",
+          "route_point": "目前路線點",
+          "live_count": "即時寶箱",
+          "elapsed": "執行時間",
+          "map_missing": "路線圖資源未載入",
+          "spirit_pot_candidates": "撒嬌罐候選點: {0}",
+          "spirit_pot_conflict": "新提示與已有範圍沖突, 已保留上一組候選點",
+          "start_segment": "起始區域",
+          "segments": {
+            "base-camp": "營地周邊",
+            "wanderers-haven": "流浪者庇護所",
+            "crystallized-caverns-1": "晶石洞窟 (一)",
+            "crystallized-caverns-2": "晶石洞窟 (二)",
+            "eldergrowth-1": "長老林 (一)",
+            "eldergrowth-2": "長老林 (二)",
+            "stonemarsh": "石沼"
+          }
+        },
+        "active_bronze": {
+          "label": "青銅寶箱"
+        },
+        "active_silver": {
+          "label": "白銀寶箱"
+        }
+      }
+    }
+  }
+}

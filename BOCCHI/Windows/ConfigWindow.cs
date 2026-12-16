@@ -124,15 +124,20 @@ public class ConfigWindow(Plugin primaryPlugin, Config config) : OcelotConfigWin
 
     private const float SidebarMinWidth = 168f;
 
+    private System.IDisposable? fontScope;
+
     public override void PreDraw()
     {
         luminStyleScope?.Dispose();
         luminStyleScope = LuminTheme.PushGlobalStyle();
         base.PreDraw();
+        fontScope = BocchiFont.Push();
     }
 
     public override void PostDraw()
     {
+        fontScope?.Dispose();
+        fontScope = null;
         base.PostDraw();
         luminStyleScope?.Dispose();
         luminStyleScope = null;

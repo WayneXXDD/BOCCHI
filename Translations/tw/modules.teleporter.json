@@ -1,0 +1,39 @@
+{
+  "modules": {
+    "teleporter": {
+      "config": {
+        "title": "傳送設定",
+        "should_mount": {
+          "label": "傳送後上坐騎",
+          "tooltip": "傳送後使用坐騎"
+        },
+        "path_to_destination": {
+          "label": "傳送後自動前往事件地點",
+          "tooltip": "透過BOCCHI面板傳送後, 使用vnavmesh導航至下一個事件地點"
+        },
+        "return_after_fate": {
+          "label": "FATE 結束後返回營地",
+          "tooltip": "完成 FATE 後使用亞返回返回營地"
+        },
+        "return_after_critical_encounter": {
+          "label": "CE 結束後返回營地",
+          "tooltip": "完成 CE 後使用亞返回返回營地"
+        },
+        "approach_aetheryte": {
+          "label": "返回後接近以太水晶",
+          "tooltip": "返回後自動行走至以太之光位置\n* 僅在透過插件完成 FATE 或 CE 後返回時生效"
+        },
+        "sprint_to_aetheryte": {
+          "label": "跑向以太之光時衝刺",
+          "tooltip": "傳送前走向野外的以太之光時, 沒騎坐騎就先用衝刺."
+        }
+      },
+      "messages": {
+        "not_near_shard": "附近沒有可用的以太水晶.",
+        "lifestream_busy": "Lifestream 正忙, 請稍後重試.",
+        "no_shard_found": "沒有找到適合傳送的以太水晶.",
+        "already_at_closest_shard": "你已經位於最近的以太水晶旁."
+      }
+    }
+  }
+}

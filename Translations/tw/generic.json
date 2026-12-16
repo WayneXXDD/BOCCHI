@@ -1,0 +1,20 @@
+{
+  "generic": {
+    "label": {
+      "enabled": "啟用",
+      "start": "開始",
+      "stop": "停止",
+      "not_in_zone": "目前在新月島外",
+      "needed": "還需要",
+      "not_needed": "已滿足"
+    },
+    "tooltip": {
+      "illegal_mode_compatible": "此選項與自動模式相容, 執行時將使用它."
+    },
+    "message": {
+      "language_set": "語言已切換",
+      "unknown_language": "未知語言代碼",
+      "language_usage": "用法: /bocchi language <代碼> (en/zh/jp/de/fr/uwu)"
+    }
+  }
+}

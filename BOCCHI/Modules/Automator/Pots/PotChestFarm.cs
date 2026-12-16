@@ -702,6 +702,8 @@ public sealed class PotChestFarm
 
     // ---- Hint narrowing and pools --------------------------------------------
 
+    private PotCompass compass = new();
+
     private bool TryNarrowByHint(VNavmesh vnav, PotLogEvent evt)
     {
         var from = elixirHintOrigin ?? evt.Origin ?? Svc.Objects.LocalPlayer?.Position ?? Vector3.Zero;
@@ -711,17 +713,13 @@ public sealed class PotChestFarm
         }
 
         var available = pool.Where(p => !search.Skipped(p) && !IsPadOpened(p)).ToList();
-        var basis = candidates.Count > 0 ? candidates.ToList() : available;
-        var survivors = PotTreasureFilter.Narrow(basis, from, evt.Direction, evt.Distance, PotTreasureFilter.OctantTolerance);
-        if (survivors.Count == 0)
-        {
-            survivors = PotTreasureFilter.Narrow(available, from, evt.Direction, evt.Distance, PotTreasureFilter.OctantTolerance);
-        }
-
-        if (survivors.Count == 0)
-        {
-            survivors = PotTreasureFilter.Narrow(available, from, evt.Direction, evt.Distance, PotTreasureFilter.WideTolerance);
-        }
+        var survivors = compass.Select(available, candidates, from, evt.Direction, evt.Distance,
+            elixirHintOrigin.HasValue, FarmTimeout - (DateTimeOffset.UtcNow - startedAt),
+            point => ProjectProbe(vnav, point));
+        if (compass.LocalProbe)
+            Svc.Log.Info("[Pots] Immediate hint without a nearby pad; checking the local mesh.");
+        else if (compass.Recovered)
+            Svc.Log.Debug("[Pots] Re-evaluated unsearched pads using compass history.");
 
         if (search.Observe(from, evt.Direction, evt.Distance, survivors.Count)
             && candidates.TryPeek(out var pad) && PotTreasureFilter.Distance2D(from, pad) <= PotApproach.Reach + 1f)
@@ -740,12 +738,8 @@ public sealed class PotChestFarm
         if (survivors.Count == 0)
         {
             elixirHintOrigin = null;
-            if (candidates.Count > 0)
-            {
-                return true;
-            }
-
-            FallBackToBlind(vnav, "no pad matches the hint");
+            candidates.Clear();
+            FallBackToBlind(vnav, "no unsearched pad matches the hint");
             return false;
         }
 
@@ -782,7 +776,7 @@ public sealed class PotChestFarm
 
         if (pool.Count > 0 && hintsApplied < MaxHintReadings && HasCacheMe())
         {
-            var remaining = SortByDistance(pool.Where(p => !search.Skipped(p) && !IsPadOpened(p)));
+            var remaining = SortByDistance(pool.Where(p => !compass.Visited(p) && !search.Skipped(p) && !IsPadOpened(p)));
             if (remaining.Count > 0)
             {
                 NarrowTo(remaining);
@@ -839,6 +833,8 @@ public sealed class PotChestFarm
         }
 
         search = new PotSearchProgress();
+        compass = new PotCompass();
+        elixirHintOrigin = null;
         hintsApplied = 0;
         onRerollPool = true;
         hasOpenedChest |= markOpened;
@@ -869,7 +865,7 @@ public sealed class PotChestFarm
             positions = ActiveBlindPads();
         }
 
-        positions = SortByDistance(positions);
+        positions = SortByDistance(positions.Where(p => !compass.Visited(p) && !search.Skipped(p)));
         if (positions.Count == 0)
         {
             Finish(vnav, $"{reason}; no pads");
@@ -1407,6 +1403,19 @@ public sealed class PotChestFarm
     {
         // Revealed coffers can report a bogus altitude around -500.
         return position.Y < -250f ? position with { Y = playerY } : position;
+    }
+
+    private static Vector3? ProjectProbe(VNavmesh vnav, Vector3 point)
+    {
+        try
+        {
+            return vnav.FindNearestPointOnMesh(point, 2f, 4f);
+        }
+        catch (Exception exception)
+        {
+            Svc.Log.Debug($"[Pots] Local projection unavailable: {exception.Message}");
+            return null;
+        }
     }
 
     private static Vector3 SnapToMesh(VNavmesh vnav, Vector3 seed)

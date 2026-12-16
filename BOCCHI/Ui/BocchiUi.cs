@@ -222,12 +222,12 @@ public static class BocchiUiPolicy
     {
         return group switch
         {
-            BocchiSettingsGroup.Automation => "Automation 自动化 运行 Buff",
+            BocchiSettingsGroup.Automation => "Automation 自动化 运行 Buff 自動化 執行",
             BocchiSettingsGroup.Events => "Events FATE CE Tower 事件 塔",
-            BocchiSettingsGroup.Explore => "Explore Treasure Carrot 探索 宝箱 胡萝卜",
+            BocchiSettingsGroup.Explore => "Explore Treasure Carrot 探索 宝箱 胡萝卜 寶箱 胡蘿蔔",
             BocchiSettingsGroup.Farming => "Farming Mob 刷怪 怪物",
-            BocchiSettingsGroup.DisplayAndNotifications => "Display Notifications Window Stats 显示 通知 窗口 统计",
-            BocchiSettingsGroup.Advanced => "Advanced Debug Data Pathfinder Teleporter 高级 调试 数据 导航",
+            BocchiSettingsGroup.DisplayAndNotifications => "Display Notifications Window Stats 显示 通知 窗口 统计 顯示 視窗 統計",
+            BocchiSettingsGroup.Advanced => "Advanced Debug Data Pathfinder Teleporter 高级 调试 数据 导航 進階 除錯 資料 導航",
             _ => group.ToString(),
         };
     }

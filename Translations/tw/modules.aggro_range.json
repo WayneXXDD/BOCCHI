@@ -1,0 +1,85 @@
+{
+  "modules": {
+    "aggro_range": {
+      "config": {
+        "title": "北島野怪仇恨範圍",
+        "hide_engaged_mobs": {
+          "label": "隱藏已進入戰鬥的怪物",
+          "tooltip": "怪物已經擁有目標後不再繪製觸發範圍."
+        },
+        "fill_circles": {
+          "label": "填充範圍圈",
+          "tooltip": "使用低透明度顏色填充範圍圈內部."
+        },
+        "auto_calibrate": {
+          "label": "被動開怪自動校準",
+          "tooltip": "怪物首次主動鎖定玩家時記錄觸發距離, 主動攻擊和 FATE 怪不會污染資料."
+        },
+        "auto_avoidance": {
+          "label": "尋路時自動避開仇恨範圍",
+          "tooltip": "北島自動導航會預計算繞行點, 避免路線進入未交戰普通怪的觸發範圍."
+        },
+        "avoidance_safety_margin": {
+          "label": "路線安全緩衝",
+          "tooltip": "在觸發半徑外額外保留的繞行距離. 建議保持 2 yalms."
+        },
+        "dynamic_replanning": {
+          "label": "依怪物移動重新規劃路線",
+          "tooltip": "怪物移動到剩餘路線前方時後台計算替代路線, 舊路線會持續行走直至新路線完成."
+        },
+        "replan_cooldown_seconds": {
+          "label": "重新規劃間隔 (秒)",
+          "tooltip": "限制移動怪物觸發重新計算的頻率, 避免頻繁替換路線."
+        },
+        "draw_avoidance_path": {
+          "label": "除錯顯示避讓路線點",
+          "tooltip": "用青色小圓顯示目前提交給 vnavmesh 的修正路線點."
+        },
+        "max_draw_distance": {
+          "label": "最大繪製距離",
+          "tooltip": "只繪製玩家附近此距離內的普通怪範圍圈."
+        },
+        "near_boundary_distance": {
+          "label": "接近邊緣預警距離",
+          "tooltip": "玩家距離範圍邊緣小於此值時將範圍圈變為橙色."
+        },
+        "radius_adjustment": {
+          "label": "範圍半徑修正",
+          "tooltip": "統一增減目前觸發半徑, 實測範圍偏大或偏小時使用."
+        },
+        "vertical_tolerance": {
+          "label": "最大高低差",
+          "tooltip": "怪物與玩家超過此高低差時不繪製, 避免把不同樓層判斷為進入範圍."
+        },
+        "fill_opacity": {
+          "label": "填充透明度",
+          "tooltip": "範圍圈內部填充的透明度."
+        },
+        "outside_color": {
+          "label": "範圍外顏色",
+          "tooltip": "玩家遠離觸發邊緣時的範圍圈顏色."
+        },
+        "near_color": {
+          "label": "接近邊緣顏色",
+          "tooltip": "玩家接近觸發邊緣時的範圍圈顏色."
+        },
+        "inside_color": {
+          "label": "範圍內顏色",
+          "tooltip": "玩家進入估算觸發範圍後的範圍圈顏色."
+        }
+      },
+      "panel": {
+        "title": "普通怪仇恨範圍",
+        "outside_title": "目前不在北島",
+        "outside_detail": "進入新月島北島後顯示即時範圍圈.",
+        "visible": "目前繪製",
+        "inside": "已進入範圍",
+        "calibrated": "已實測校準",
+        "route_planning": "路線預計算",
+        "planning": "計算中",
+        "idle": "待機",
+        "catalog_summary": "目錄 {0} 種 / 10 yalms 基準 + 即時 Hitbox / 被動開怪後自動校準"
+      }
+    }
+  }
+}

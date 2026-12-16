@@ -1,3 +1,8 @@
+# 3.6.4.12
+
+- Use Traditional Chinese UI on English clients and merge the required glyphs.
+- Track pot searches per coffer, weigh prior hints, and check the local mesh for immediate hints before travelling farther.
+
 # 3.6.4.11
 
 - Dismount before pot self-defense and reset navigation after combat.

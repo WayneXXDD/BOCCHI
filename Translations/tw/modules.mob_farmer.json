@@ -1,0 +1,174 @@
+{
+  "modules": {
+    "mob_farmer": {
+      "config": {
+        "title": "刷怪設定",
+        "mobs": {
+          "label": "目標怪物",
+          "tooltip": "需要擊殺的怪物列表"
+        },
+        "consider_special_mobs": {
+          "label": "包含特殊怪物",
+          "tooltip": "將特定時間/天氣出現的特殊怪物納入拉怪目標和計數範圍"
+        },
+        "max_mob_level": {
+          "label": "怪物等級上限",
+          "tooltip": "拉怪時的最高等級限制, 用於處理特殊怪物或等級差"
+        },
+        "max_euclidean_distance": {
+          "label": "最大直線距離",
+          "tooltip": "拉怪的最大直線距離, 避免因特殊怪物導致角色移動至遠處"
+        },
+        "min_euclidean_distance_to_return_home": {
+          "label": "返回起始點的距離",
+          "tooltip": "戰鬥結束後, 與起始點超過此距離時將自動返回"
+        },
+        "return_to_start_in_waiting_phase": {
+          "label": "戰鬥後返回起始點",
+          "tooltip": "起始點為按下\"開始\"按鈕時的位置"
+        },
+        "render_debug_lines": {
+          "label": "顯示除錯線",
+          "tooltip": "非戰鬥怪物顯示紅線, 戰鬥中怪物顯示綠線"
+        },
+        "render_debug_lines_while_not_running": {
+          "label": "未執行時顯示除錯線",
+          "tooltip": "未執行時仍顯示除錯線"
+        },
+        "apply_battle_bell": {
+          "label": "使用戰鬥之鈴",
+          "tooltip": "在拉怪前使用戰鬥之鈴"
+        },
+        "maximum_battle_bell_wait_time": {
+          "label": "戰鬥之鈴最大等待時間",
+          "tooltip": "等待戰鬥之鈴, 回復之鈴, 快速舞步或後發制人冷卻的最長時間, 冷卻更長時本次拉怪跳過該技能"
+        },
+        "minimum_mobs_to_start_loop": {
+          "label": "啟動循環所需怪物數",
+          "tooltip": "附近需要有多少有效怪物才能啟動循環"
+        },
+        "minimum_mobs_to_start_fight": {
+          "label": "開始戰鬥所需怪物數",
+          "tooltip": "停止拉怪開始戰鬥前需要聚集的怪物數量\n若無更多非戰鬥怪物, 將無視條件直接開始戰鬥"
+        },
+        "extra_time_to_wait": {
+          "label": "開始拉怪前額外等待秒數",
+          "tooltip": "每次循環開始拉怪前, 額外等待的秒數\n用於等待怪物的刷新"
+        },
+        "yield_to_pots": {
+          "label": "讓位給魔法罐",
+          "tooltip": "魔法罐已出現或即將出現時暫停刷怪, 交給自動模式的\"魔法罐與寶箱\"處理 (提前時間沿用自動模式的魔法罐設定)\n魔法罐結束後自動停止自動模式並走回刷怪點繼續\n自動模式已在執行時不會接管"
+        },
+        "yield_to_treasure_hunt": {
+          "label": "定時尋寶",
+          "tooltip": "按下方間隔暫停刷怪並執行一次寶箱獵人, 結束後走回刷怪點繼續\n僅在剩餘銅/銀寶箱達到寶箱獵人設定的最低比例時啟動, 需要先有尋寶術的計數"
+        },
+        "treasure_hunt_interval_minutes": {
+          "label": "尋寶間隔 (分鐘)",
+          "tooltip": "兩次定時尋寶之間的分鐘數, 第一次在開始刷怪後經過此時間"
+        },
+        "yield_to_crystal_buffs": {
+          "label": "水晶增益不足時回去補充",
+          "tooltip": "增益模組啟用且水晶增益低於重新施放門檻時, 戰鬥結束後返回營地補充增益, 再傳送並走回刷怪點\n每次補充後 5 分鐘內不再重複"
+        },
+        "cast_treasure_sight_at_farm": {
+          "label": "在刷怪點施放尋寶術",
+          "tooltip": "切換為自由人施放尋寶術以刷新寶箱計數, 然後切回原職業\n需要自由人等級 10 以上"
+        },
+        "treasure_sight_interval_minutes": {
+          "label": "尋寶術間隔 (分鐘)",
+          "tooltip": "0 表示每次戰鬥結束後都施放 (原有行為)\n大於 0 時按此間隔施放, 等待怪物時也會施放"
+        },
+        "claimed_spot_seconds": {
+          "label": "判定被佔用的時間",
+          "tooltip": "其他玩家持續佔用目前刷怪點 (附近的怪都在和別人戰鬥, 或有玩家站在刷怪點/聚怪點附近)超過此時間後, 本次執行中跳過該點並前往下一個刷怪點"
+        },
+        "claimed_player_radius": {
+          "label": "判定佔用的玩家距離",
+          "tooltip": "其他玩家在刷怪點或聚怪點此距離 (米)內時視為被佔用"
+        },
+        "count_special_mobs_toward_minimum": {
+          "label": "特殊怪物計入數量",
+          "tooltip": "開啟: 特殊怪物計入\"啟動循環\"和\"開始戰鬥\"所需的怪物數 (原有行為)\n關閉: 仍會拉特殊怪物, 但不計入這些數量"
+        },
+        "stacking_timeout_seconds": {
+          "label": "拉怪/聚怪超時",
+          "tooltip": "拉怪超過此時間且已有怪在打你時轉入聚怪, 走向聚怪點超過此時間直接開始戰鬥\n0 表示不限時 (原有行為)"
+        },
+        "use_ranged_pull": {
+          "label": "遠程拉怪 (坦克)",
+          "tooltip": "拉怪時坦克對正在走向的怪使用盾牌猛擊/飛斧/傷殘/閃雷彈, 而不必走進近戰距離"
+        },
+        "use_provoke": {
+          "label": "拉怪時使用挑釁",
+          "tooltip": "拉怪時坦克對正在走向的怪使用挑釁"
+        },
+        "use_gap_closer": {
+          "label": "拉怪時使用突進",
+          "tooltip": "拉怪時坦克對正在走向的怪使用調停/猛攻/暗影步/彈道 (僅騎士, 戰士, 暗黑騎士, 絕槍戰士)"
+        },
+        "apply_ringing_respite": {
+          "label": "使用回復之鈴",
+          "tooltip": "拉怪前切換為風水師施放回復之鈴 (需要風水師 3 級)\n未單獨設定時跟隨\"使用戰鬥之鈴\", 與以前一致"
+        },
+        "apply_quickstep": {
+          "label": "使用快速舞步",
+          "tooltip": "拉怪前切換為舞者施放快速舞步 (需要舞者 2 級)"
+        },
+        "quickstep_skip_if_remaining_minutes": {
+          "label": "快速舞步剩餘時間跳過 (分鐘)",
+          "tooltip": "水晶增益的快速舞步效果至少還剩設定的分鐘數時不再施放\n0 表示每次拉怪都施放"
+        },
+        "apply_counterstance": {
+          "label": "使用後發制人",
+          "tooltip": "拉怪前最後切換為武僧施放後發制人以獲得疾風 (需要武僧 3 級), 已有疾風時跳過"
+        }
+      },
+      "panel": {
+        "title": "刷怪",
+        "state": "狀態",
+        "stopped": "已停止",
+        "not_in_combat": "未開怪",
+        "in_combat": "已開怪",
+        "states": {
+          "waiting": "等待中",
+          "buffing": "正在申請 Buff",
+          "gathering": "正在拉怪",
+          "stacking": "正在聚怪",
+          "fighting": "戰鬥中",
+          "treasure_finding": "正在尋找寶箱",
+          "yield_pots": "讓位給魔法罐",
+          "yield_treasure_hunt": "定時尋寶中",
+          "yield_crystal_buffs": "返回補充水晶增益",
+          "approaching": "正在返回刷怪點"
+        },
+        "spot": "刷怪點: {0}"
+      },
+      "spots": {
+        "help": "開始刷怪時使用目前區域中優先級最高的已啟用刷怪點 (同優先級取最近的), 並先走過去, 列表為空時在按下開始的位置刷怪. 聚怪點可選, 用於洞穴或高塔等地形.",
+        "add_here": "將目前位置添加為刷怪點",
+        "empty": "暫無刷怪點, 開始時在目前位置刷怪.",
+        "default_name": "刷怪點 {0}",
+        "unnamed": "刷怪點",
+        "name": "名稱",
+        "enabled": "啟用",
+        "priority": "優先級",
+        "move_up": "上移",
+        "move_down": "下移",
+        "origin": "刷怪點: {0:0.0}, {1:0.0}, {2:0.0}",
+        "set_origin": "設為目前位置",
+        "use_stack": "使用聚怪點",
+        "use_stack_tooltip": "聚怪階段走到這裡, 而不是走向最遠的怪",
+        "stack": "聚怪點: {0:0.0}, {1:0.0}, {2:0.0}",
+        "set_stack": "將聚怪點設為目前位置",
+        "min_fight": "開始戰鬥所需怪物數",
+        "min_fight_tooltip": "0 表示使用通用參數中的設定",
+        "delete": "刪除",
+        "distance": "{0:0} 米",
+        "other_zone": " (其他區域)",
+        "disabled": " (已停用)",
+        "current": " (目前)"
+      }
+    }
+  }
+}

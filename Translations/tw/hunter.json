@@ -1,0 +1,20 @@
+{
+  "hunter": {
+    "progress": "進度",
+    "distance_shard": "以太之光的距離",
+    "elapsed": "已過去",
+    "export": {
+      "label": "匯出路徑為JSON",
+      "tooltip": "將目前/上次路徑以JSON格式匯出至剪貼簿"
+    },
+    "pause": "暫停",
+    "resume": "繼續",
+    "recalculate": {
+      "label": "重新規劃",
+      "tooltip": "從目前位置重新規劃剩下的路線"
+    },
+    "paused": "已暫停",
+    "paused_all": "路線還沒規劃, 繼續時從頭規劃",
+    "paused_remaining": "剩餘 {0} 個點"
+  }
+}

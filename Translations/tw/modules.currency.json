@@ -1,0 +1,28 @@
+{
+  "modules": {
+    "currency": {
+      "config": {
+        "title": "貨幣設定",
+        "show_graph": {
+          "label": "顯示近 5 分鐘趨勢圖",
+          "tooltip": "在面板裡畫出最近 5 分鐘每 15 秒的每小時收益."
+        }
+      },
+      "panel": {
+        "title": "貨幣",
+        "reset": {
+          "tooltip": "清零{0}統計",
+          "confirm": "清零{0}統計?",
+          "action": "清零",
+          "cancel": "取消"
+        },
+        "silver": {
+          "label": "每小時銀幣"
+        },
+        "gold": {
+          "label": "每小時金幣"
+        }
+      }
+    }
+  }
+}

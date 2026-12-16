@@ -69,7 +69,7 @@ public class Teleporter(TeleporterModule module)
 
         if (ImGui.IsItemHovered())
         {
-            ImGui.SetTooltip($"寻路前往 {name}");
+            ImGui.SetTooltip($"尋路前往 {name}");
         }
 
         if (!module.TryGetIPCSubscriber<Lifestream>(out var lifestream) || lifestream == null || !lifestream.IsReady())
@@ -139,15 +139,15 @@ public class Teleporter(TeleporterModule module)
 
         if (!isNearShards)
         {
-            ImGui.SetTooltip($"你必须靠近一个水晶才能传送");
+            ImGui.SetTooltip($"你必須靠近一個水晶才能傳送");
         }
         else if (isNearCurrentShard)
         {
-            ImGui.SetTooltip($"你已经在 {aethernet.ToFriendlyString()} 附近了");
+            ImGui.SetTooltip($"你已經在 {aethernet.ToFriendlyString()} 附近了");
         }
         else
         {
-            ImGui.SetTooltip($"传送至 {aethernet.ToFriendlyString()}");
+            ImGui.SetTooltip($"傳送至 {aethernet.ToFriendlyString()}");
         }
     }
 

@@ -39,6 +39,21 @@ public class LogsWindow : OcelotWindow
         };
     }
 
+    private System.IDisposable? fontScope;
+
+    public override void PreDraw()
+    {
+        base.PreDraw();
+        fontScope = BocchiFont.Push();
+    }
+
+    public override void PostDraw()
+    {
+        fontScope?.Dispose();
+        fontScope = null;
+        base.PostDraw();
+    }
+
     protected override void Render(RenderContext context)
     {
         var labels = Levels.Select(level => I18N.T($"windows.logs.levels.{level.ToString().ToLowerInvariant()}")).ToArray();

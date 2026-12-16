@@ -1,0 +1,65 @@
+{
+  "modules": {
+    "ce_crowdsource": {
+      "config": {
+        "title": "共享島上事件",
+        "server_url": {
+          "label": "伺服器地址",
+          "tooltip": "共享 CE 伺服器地址 (預設 http://8.138.201.201:8080)"
+        },
+        "poll_interval_seconds": {
+          "label": "刷新間隔 (秒)",
+          "tooltip": "拉取 CE 與線上狀態的間隔, 範圍 5-120 秒"
+        },
+        "upload_observations": {
+          "label": "上傳觀測資料",
+          "tooltip": "將本島 CE 與魔法罐狀態上傳到共享伺服器"
+        },
+        "send_heartbeat": {
+          "label": "上報線上狀態",
+          "tooltip": "上報線上狀態與所在副本, 用於統計線上人數與島內同伴"
+        },
+        "show_only_active": {
+          "label": "只顯示活躍事件",
+          "tooltip": "列表中僅顯示目前活躍的 CE 與魔法罐"
+        }
+      },
+      "panel": {
+        "title": "共享島上事件記錄",
+        "online": "線上人數",
+        "island_online": "島內同伴",
+        "current_instance": "副本 ID",
+        "instances": "實例",
+        "events": "事件",
+        "last_sync": "上次同步",
+        "uploaded": "已上傳 {0} 條觀測",
+        "uploader_active": "上傳中 (本島限 {0} 人)",
+        "uploader_standby": "只讀模式: 本島上傳名額已滿",
+        "uploader_pending": "等待伺服器分配上傳名額...",
+        "waiting_zone": "正在識別目前島嶼 (區服 ID 未就緒)...",
+        "connecting": "連接伺服器中...",
+        "server_error": "伺服器連接失敗",
+        "last_error": "錯誤",
+        "disabled_title": "共享功能未啟用",
+        "disabled_detail": "在設定 -> 顯示與通知中開啟共享 CE 資料.",
+        "no_data": "暫無島上事件記錄",
+        "no_data_detail": "等待伺服器推送島上 CE 與魔法罐狀態...",
+        "ce": "CE",
+        "pot": "魔法罐",
+        "spawned_at": "最近出現",
+        "instance_id": "副本",
+        "source": "資料來源",
+        "state_register": "報名",
+        "state_warmup": "預熱",
+        "state_battle": "戰鬥中",
+        "state_running": "進行中",
+        "ended": "已結束",
+        "source_upstream": "共享站",
+        "source_bochi": "BOCCHI",
+        "south": "新月島南島",
+        "north": "新月島北島",
+        "unknown_zone": "未知區域"
+      }
+    }
+  }
+}

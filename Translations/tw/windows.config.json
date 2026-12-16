@@ -1,0 +1,82 @@
+{
+  "windows": {
+    "config": {
+      "title": "BOCCHI 設定",
+      "search_hint": "搜尋設定或模組...",
+      "buttons": {
+        "collapse": "收起",
+        "expand": "展開"
+      },
+      "groups": {
+        "automation": "自動化",
+        "events": "事件",
+        "explore": "探索",
+        "farming": "刷怪",
+        "display_notifications": "顯示與通知",
+        "advanced": "進階"
+      },
+      "no_matches": {
+        "title": "沒有符合的設定",
+        "detail": "換一個關鍵詞後重試."
+      },
+      "no_modules": {
+        "title": "沒有可用的設定模組",
+        "detail": "清除搜尋條件後重試."
+      },
+      "advanced": {
+        "title": "進階顯示",
+        "toggle": "顯示原始 ID, 座標與採集工具",
+        "help": "僅用於路線與地形資料採集, 預設不佔用日常操作介面."
+      },
+      "editors": {
+        "automation": {
+          "title": "自動執行",
+          "subtitle": "通用行為與南北島事件開關已分區, 修改後立即儲存.",
+          "common_tab": "通用設定",
+          "south_events": "南島事件 ({0}/{1})",
+          "north_events": "北島事件 ({0}/{1})",
+          "combat_targets": "戰鬥與目標",
+          "event_behavior": "FATE / CE 共用行為",
+          "instance_rotation": "換島",
+          "island_help": "這裡只顯示該島的事件, 通用戰鬥, 尋路和換島選項位於\"通用設定\".",
+          "magic_pots": "魔法罐",
+          "magic_pots_help": "罐子刷新計時, 提前等候和魔法罐寶箱 (移植自上游 BOCCHI 4.2), 需要先開啟 FATE.",
+          "treasure_between_activities": "活動間隙尋寶",
+          "repair": "自動修理",
+          "forked_tower": "分歧之塔與等待",
+          "triage": "救人模式"
+        },
+        "farming": {
+          "title": "刷怪設定",
+          "subtitle": "南北島使用獨立目標怪物列表, 距離, 等級和拉怪策略屬於共用參數.",
+          "south_mobs": "南島怪物 ({0})",
+          "north_mobs": "北島怪物 ({0})",
+          "common_tab": "通用參數",
+          "search_hint": "搜尋怪物名稱...",
+          "selection_summary": "已選 {0} / {1}, 目前顯示 {2}",
+          "basic": "基礎",
+          "loop_return": "循環與返回",
+          "debug_display": "除錯顯示",
+          "yields": "讓位與尋寶",
+          "spots_tab": "刷怪點 ({0})",
+          "claimed_spots": "被佔用的刷怪點",
+          "pull_buffs": "拉怪前增益",
+          "pulls": "拉怪"
+        }
+      },
+      "actions": {
+        "enable_all": "全部啟用",
+        "disable_all": "全部關閉",
+        "confirm_disable_all": "關閉目前區域的全部 {0}?",
+        "cancel": "取消",
+        "select_visible": "全選目前結果",
+        "clear": "清空",
+        "confirm_clear_mobs": "清空目前區域的所有刷怪目標?"
+      },
+      "units": {
+        "seconds_1": "%.1f 秒",
+        "minutes_0": "%.0f 分鐘"
+      }
+    }
+  }
+}

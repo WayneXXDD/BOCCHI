@@ -1,0 +1,136 @@
+{
+  "windows": {
+    "main": {
+      "title": "BOCCHI",
+      "buttons": {
+        "toggle_config": "設定視窗",
+        "emergency_stop": "緊急停止",
+        "toggle_illegal_mode": "切換自動執行",
+        "open_settings": "打開設定",
+        "enter_compact": "切換到精簡模式",
+        "expand": "展開",
+        "collapse": "收起",
+        "leave_compact": "恢復完整模式",
+        "start_automatic": "開始自動化",
+        "cancel_start": "取消啟動",
+        "stop_automatic": "停止自動化",
+        "stopping": "正在停止",
+        "stop_all": "停止全部",
+        "stop_all_tooltip": "停止自動化, 挖寶, 胡蘿蔔, 刷怪, 導航和排隊任務.",
+        "changelog_and_logs": "左鍵: 本版本更新紀錄, 右鍵: 紀錄視窗"
+      },
+      "nav": {
+        "workspace": "工作區",
+        "overview": "概覽",
+        "events": "事件",
+        "explore": "探索",
+        "farming": "刷怪",
+        "statistics": "統計",
+        "tower": "分歧之塔",
+        "aggro_range": "仇恨範圍",
+        "crowdsource": "共享 CE"
+      },
+      "area": {
+        "south": "新月島南島",
+        "north": "新月島北島",
+        "outside": "新月島外"
+      },
+      "state": {
+        "starting": "啟動中",
+        "running": "執行中",
+        "stopping": "停止中",
+        "completed": "已完成",
+        "failed": "啟動失敗",
+        "stopped": "已停止"
+      },
+      "source": {
+        "automatic": "自動",
+        "manual": "手動"
+      },
+      "operation": {
+        "automatic": "自動執行",
+        "treasure": "挖寶",
+        "carrot": "胡蘿蔔探索",
+        "farming": "刷怪",
+        "none": "無活動任務",
+        "preparing": "準備中",
+        "waiting_target": "等待目標",
+        "refreshing": "目標資料刷新中"
+      },
+      "pages": {
+        "overview": {
+          "title": "執行概覽",
+          "subtitle": "區域, 任務, 導航與換島狀態",
+          "current_area": "目前區域",
+          "outside_title": "目前不在新月島",
+          "outside_detail": "開始自動化可按設定的區域入島, 進入後會自動顯示事件, 探索和刷怪工作區.",
+          "open_source": "開源免費 / 請勿從任何小店購買本插件"
+        },
+        "events": {
+          "title": "事件",
+          "subtitle": "目前區域的 FATE 與 CE",
+          "empty_title": "暫無區域事件",
+          "empty_detail": "進入南部或新月島北島後查看."
+        },
+        "explore": {
+          "title": "探索",
+          "subtitle": "寶箱路線, 即時寶箱與胡蘿蔔",
+          "empty_title": "探索尚未可用",
+          "empty_detail": "進入新月島後可啟動寶箱或胡蘿蔔路線."
+        },
+        "farming": {
+          "title": "刷怪",
+          "subtitle": "手動刷怪控制與本島目標",
+          "empty_title": "刷怪尚未可用",
+          "empty_detail": "進入新月島後可按目前區域目標啟動."
+        },
+        "statistics": {
+          "title": "統計與 Buff",
+          "subtitle": "本次執行的收益, 經驗和水晶增益"
+        },
+        "tower": {
+          "title": "分歧之塔",
+          "subtitle": "隊伍, 計時與機關狀態"
+        },
+        "aggro_range": {
+          "title": "仇恨範圍",
+          "subtitle": "新月島北島普通怪導航參考"
+        },
+        "crowdsource": {
+          "title": "共享 CE",
+          "subtitle": "島上 CE 記錄, 線上人數與觀測修正"
+        }
+      },
+      "runtime": {
+        "not_enabled": "未啟用",
+        "version_unknown": "版本未知",
+        "vnav_available": "{0} (可用)",
+        "not_installed": "未安裝",
+        "not_loaded": "未載入",
+        "game_state": "遊戲狀態",
+        "current_target": "目前目標",
+        "target_stage": "目標階段",
+        "rotation": "換島",
+        "rotation_value": "{0} / 剩餘 {1} / 人數 {2}"
+      },
+      "metrics": {
+        "disabled": "總開關關閉",
+        "target_mobs": "目標怪物",
+        "area_status": "區域狀態",
+        "current_area": "目前區域",
+        "not_entered": "未進入"
+      },
+      "mobs": {
+        "summary": "目標怪物: 南島 {0} 隻 / 北島 {1} 隻 (設定 -> 刷怪)",
+        "empty_title": "尚未選擇目標怪物",
+        "empty_detail": "在設定 -> 刷怪中設定目前區域的目標.",
+        "selected": "已選擇 {0} 隻"
+      },
+      "automator_window": {
+        "title": "自動執行",
+        "subtitle": "獨立執行狀態與換島",
+        "outside_detail": "啟動後會按設定準備入島."
+      }
+    }
+  }
+}

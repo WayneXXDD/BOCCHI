@@ -50,6 +50,7 @@ public sealed class Plugin : OcelotPlugin
         }
 
         SetupLanguage(plugin);
+        BocchiFont.Initialize(plugin);
         CapturingPluginLog.Install();
 
         AggroAvoidanceNavigation.Configure(() => Config.AggroRangeConfig);
@@ -70,6 +71,7 @@ public sealed class Plugin : OcelotPlugin
         I18N.LoadAllFromDirectory("jp", "Translations/jp");
         I18N.LoadAllFromDirectory("fr", "Translations/fr");
         I18N.LoadAllFromDirectory("zh", "Translations/zh");
+        I18N.LoadAllFromDirectory("tw", "Translations/tw");
 
         // @todo: Breakup German and uwu translation
         I18N.LoadFromFile("de", "Translations/de.json");
@@ -81,13 +83,13 @@ public sealed class Plugin : OcelotPlugin
             ClientLanguage.German => "de",
             ClientLanguage.Japanese => "jp",
             (ClientLanguage)4 => "zh",
-            _ => "en",
+            _ => "tw",
         };
 
         I18N.SetLanguage(lang);
 
         var today = DateTime.Today;
-        if (today is { Month: 4, Day: 1 } && Random.Shared.NextDouble() < 0.05)
+        if (lang != "tw" && today is { Month: 4, Day: 1 } && Random.Shared.NextDouble() < 0.05)
         {
             I18N.SetLanguage("uwu");
         }
@@ -98,6 +100,7 @@ public sealed class Plugin : OcelotPlugin
         manualCastPathCancel?.Dispose();
         CapturingPluginLog.Uninstall();
         base.Dispose();
+        BocchiFont.Dispose();
     }
 
     protected override bool ShouldUpdate()

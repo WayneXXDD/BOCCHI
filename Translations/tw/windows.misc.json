@@ -1,0 +1,23 @@
+{
+  "windows": {
+    "changelog": {
+      "title": "BOCCHI {0} 更新內容",
+      "empty": "本版本沒有更新說明.",
+      "got_it": "知道了"
+    },
+    "logs": {
+      "title": "BOCCHI 紀錄",
+      "search": "搜尋",
+      "auto_scroll": "自動滾動",
+      "copy": "複製",
+      "clear": "清空",
+      "count": "顯示 {0} 條 (最多保留 {1} 條)",
+      "levels": {
+        "debug": "除錯及以上",
+        "information": "資訊及以上",
+        "warning": "警告及以上",
+        "error": "僅錯誤"
+      }
+    }
+  }
+}

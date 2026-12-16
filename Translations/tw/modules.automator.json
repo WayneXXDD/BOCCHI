@@ -1,0 +1,559 @@
+{
+  "modules": {
+    "automator": {
+      "config": {
+        "title": "自動模式",
+        "enabled": {
+          "tooltip": "自動模式屬於自動化程序, 其行為僅由此部分設定決定, 不受外部設定影響"
+        },
+        "ai_provider": {
+          "label": "AI 插件",
+          "tooltip": "選擇所使用的 AI 插件"
+        },
+        "direct_rsr_control": {
+          "label": "直接控制 RSR",
+          "tooltip": "FATE 和 CE 戰鬥時開啟 RSR Auto, 結束後關閉. 魔法罐尋寶時遇襲會先下坐騎, 再鎖定攻擊者反擊. 需要 Rotation Solver Reborn."
+        },
+        "toggle_ai_provider": {
+          "label": "自動切換 AI 狀態",
+          "tooltip": "開始 FATE/CE 時開啟 AI\n前往 FATE/CE 的路上關閉 AI"
+        },
+        "change_low_level_job": {
+          "label": "自動切換低等輔助職業",
+          "tooltip": "返回基地時自動切換低等輔助職業進行練級"
+        },
+        "force_target": {
+          "label": "強制選取目標",
+          "tooltip": "在 FATE 和 CE 中始終保持目標選取"
+        },
+        "force_target_central_enemy": {
+          "label": "優先選擇敵群中央的目標",
+          "tooltip": "優先選取群怪中心位置的敵人"
+        },
+        "engagement_range": {
+          "label": "接戰距離",
+          "tooltip": "接近 FATE 敵人至此距離時下坐騎, 啟動戰鬥或 AI 插件"
+        },
+        "auto_return_after_death": {
+          "label": "死亡等待逾時後自動返回",
+          "tooltip": "自動模式執行時, 死亡並等待指定時間仍未被救援則返回基地"
+        },
+        "death_return_minutes": {
+          "label": "死亡等待時間 (分鐘)",
+          "tooltip": "死亡後等待救援的時間, 超時後自動返回基地"
+        },
+        "initial_instance_area": {
+          "label": "島外啟動時要進入的區域",
+          "tooltip": "在新月島外開啟自動模式時, 透過DailyRoutines申請進入所選區域",
+          "options": {
+            "south_horn": "南征之章",
+            "north_horn": "北征之章"
+          }
+        },
+        "auto_rotate_instance": {
+          "label": "自動換島",
+          "tooltip": "無人值守時自動退出目前新月島, 並重新進入剛才所在的南征或北征區域"
+        },
+        "instance_leave_provider": {
+          "label": "退本插件",
+          "tooltip": "自動換島時用哪個插件的即刻退本指令退出目前新月島"
+        },
+        "test_instance_entry": "測試入島",
+        "test_instance_entry_help": "站在島外 NPC 旁測試入島. BOCCHI 會視需要啟用 DR 入島指令, 不會更改對話設定.",
+        "auto_rotate_instance_leave_help": "使用 {0} 的即刻退本功能 ({1}). 請先在 {0} 手動啟用.",
+        "instance_stay_minutes": {
+          "label": "島內停留時間 (分鐘)",
+          "tooltip": "依副本剩餘時間計算. 達到停留時間後, 會等戰鬥和目前的活動結束再換島."
+        },
+        "rotate_when_population_low": {
+          "label": "人數過少時換島",
+          "tooltip": "伺服器返回的島內人數連續兩次低於門檻時也開始換島"
+        },
+        "minimum_instance_population": {
+          "label": "島內最低人數",
+          "tooltip": "遊戲的場景成員列表人數低於此值時換島, 不使用附近玩家數估算"
+        },
+        "do_critical_encounters": {
+          "label": "參加 CE",
+          "tooltip": "選擇執行時是否考慮參加 CE"
+        },
+        "stance_off_before_critical_encounters": {
+          "label": "參加 CE 前自動關閉坦克姿態",
+          "tooltip": "如果你為坦克職業, 自動在參加 CE 前關閉盾姿"
+        },
+        "min_distance": {
+          "label": "最近距離",
+          "tooltip": "設定待機位置距離 CE 中心的最近距離"
+        },
+        "max_distance": {
+          "label": "最遠距離",
+          "tooltip": "設定待機位置距離 CE 中心的最遠距離"
+        },
+        "delay_critical_encounters": {
+          "label": "延遲前往 CE",
+          "tooltip": "前往 CE 前套用獨立設定的隨機延遲"
+        },
+        "min_delay": {
+          "label": "CE 最低延遲",
+          "tooltip": "設定前往 CE 的最低延遲"
+        },
+        "max_delay": {
+          "label": "CE 最高延遲",
+          "tooltip": "設定前往 CE 的最高延遲"
+        },
+        "delay_fates": {
+          "label": "延遲前往 FATE",
+          "tooltip": "前往 FATE 前套用獨立設定的隨機延遲"
+        },
+        "min_fate_delay": {
+          "label": "FATE 最低延遲",
+          "tooltip": "設定前往 FATE 的最低延遲"
+        },
+        "max_fate_delay": {
+          "label": "FATE 最高延遲",
+          "tooltip": "設定前往 FATE 的最高延遲"
+        },
+        "do_scourge_of_the_mind": {
+          "label": "CE: 腦髓愛好者 - 奪心魔",
+          "tooltip": "選擇是否參加 CE \"腦髓愛好者 - 奪心魔\""
+        },
+        "do_the_black_regiment": {
+          "label": "CE: 黑色連隊",
+          "tooltip": "選擇是否參加 CE \"黑色連隊\""
+        },
+        "do_the_unbridled": {
+          "label": "CE: 憤怒的人造人 - 新月狂戰士",
+          "tooltip": "選擇是否參加 CE \"憤怒的人造人 - 新月狂戰士\""
+        },
+        "do_crawling_death": {
+          "label": "CE: 潛影撕裂者 - 死亡爪",
+          "tooltip": "選擇是否參加 CE \"潛影撕裂者 - 死亡爪\""
+        },
+        "do_calamity_bound": {
+          "label": "CE: 掙脫封印的大妖異 - 回廊惡魔",
+          "tooltip": "選擇是否參加 CE \"掙脫封印的大妖異 - 回廊惡魔\""
+        },
+        "do_trial_by_claw": {
+          "label": "CE: 擬造使魔 - 水晶龍",
+          "tooltip": "選擇是否參加 CE \"擬造使魔 - 水晶龍\""
+        },
+        "do_from_times_bygone": {
+          "label": "CE: 雙極的造物 - 神秘土偶",
+          "tooltip": "選擇是否參加 CE \"雙極的造物 - 神秘土偶\""
+        },
+        "do_company_of_stone": {
+          "label": "CE: 石製騎士團",
+          "tooltip": "選擇是否參加 CE \"石製騎士團\""
+        },
+        "do_shark_attack": {
+          "label": "CE: 傳說中的鯊魚 - 尼姆瓣齒鯊",
+          "tooltip": "選擇是否參加 CE \"傳說中的鯊魚 - 尼姆瓣齒鯊\""
+        },
+        "do_on_the_hunt": {
+          "label": "CE: 雙足獅人 - 躍立獅",
+          "tooltip": "選擇是否參加 CE \"雙足獅人 - 躍立獅\""
+        },
+        "do_with_extreme_prejudice": {
+          "label": "CE: 防衛指令",
+          "tooltip": "選擇是否參加 CE \"防衛指令\""
+        },
+        "do_noise_complaint": {
+          "label": "CE: 厭鳥巨獸 - 進化加魯拉",
+          "tooltip": "選擇是否參加 CE \"厭鳥巨獸 - 進化加魯拉\""
+        },
+        "do_cursed_concern": {
+          "label": "CE: 販賣詛咒的商販 - 金錢龜",
+          "tooltip": "選擇是否參加 CE \"販賣詛咒的商販 - 金錢龜\""
+        },
+        "do_eternal_watch": {
+          "label": "CE: 城塞守衛 - 復原獅像",
+          "tooltip": "選擇是否參加 CE \"城塞守衛 - 復原獅像\""
+        },
+        "do_flame_of_dusk": {
+          "label": "CE: 昏暗妖魂 - 鬼火苗",
+          "tooltip": "選擇是否參加 CE \"昏暗妖魂 - 鬼火苗\""
+        },
+        "do_fates": {
+          "label": "參加 FATE",
+          "tooltip": "選擇執行時是否考慮參加 FATE"
+        },
+        "stance_on_before_do_fates": {
+          "label": "參加 FATE 前自動開啟坦克姿態",
+          "tooltip": "如果你為坦克職業, 自動在參加 FATE 前開啟盾姿"
+        },
+        "do_rough_waters": {
+          "label": "FATE: 湧潮海魔 - 納木",
+          "tooltip": "選擇是否參加 FATE \"湧潮海魔 - 納木\""
+        },
+        "do_the_golden_guardian": {
+          "label": "FATE: 古代怪石 - 金色石碑",
+          "tooltip": "選擇是否參加 FATE \"古代怪石 - 金色石碑\""
+        },
+        "do_king_of_the_crescent": {
+          "label": "FATE: 悲鳴收集者 - 羅普羅斯",
+          "tooltip": "選擇是否參加 FATE \"悲鳴收集者 - 羅普羅斯\""
+        },
+        "do_the_winged_terror": {
+          "label": "FATE: 甲板清掃者 - 巨大鳥",
+          "tooltip": "選擇是否參加 FATE \"甲板清掃者 - 巨大鳥\""
+        },
+        "do_an_unending_duty": {
+          "label": "FATE: 神罰石獸 - 西西弗斯",
+          "tooltip": "選擇是否參加 FATE \"神罰石獸 - 西西弗斯\""
+        },
+        "do_brain_drain": {
+          "label": "FATE: 進化的毒鳥 - 高等魔鳥",
+          "tooltip": "選擇是否參加 FATE \"進化的毒鳥 - 高等魔鳥\""
+        },
+        "do_a_delicate_balance": {
+          "label": "FATE: 濕度獵手 - 除濕之火",
+          "tooltip": "選擇是否參加 FATE \"濕度獵手 - 除濕之火\""
+        },
+        "do_sworn_to_soil": {
+          "label": "FATE: 土壤守護者 - 癲泥怪",
+          "tooltip": "選擇是否參加 FATE \"土壤守護者 - 癲泥怪\""
+        },
+        "do_a_prying_eye": {
+          "label": "FATE: 監視之瞳 - 島嶼監視者",
+          "tooltip": "選擇是否參加 FATE \"監視之瞳 - 島嶼監視者\""
+        },
+        "do_fatal_allure": {
+          "label": "FATE: 美麗的咒殺者 - 執行者",
+          "tooltip": "選擇是否參加 FATE \"美麗的咒殺者 - 執行者\""
+        },
+        "do_serving_darkness": {
+          "label": "FATE: 兇惡使魔 - 生命收割者",
+          "tooltip": "選擇是否參加 FATE \"兇惡使魔 - 生命收割者\""
+        },
+        "do_persistent_pots": {
+          "label": "FATE: 幸福的魔法罐",
+          "tooltip": "選擇是否參加 FATE \"幸福的魔法罐\""
+        },
+        "do_pleading_pots": {
+          "label": "FATE: 瑟瑟發抖的魔法罐",
+          "tooltip": "選擇是否參加 FATE \"瑟瑟發抖的魔法罐\""
+        },
+        "do_north_horn_ce49": {
+          "label": "北島 CE 49: 四顎斧花 - 提蔛",
+          "tooltip": "選擇是否參加北島 CE 49\"四顎斧花 - 提蔛\""
+        },
+        "do_north_horn_ce50": {
+          "label": "北島 CE 50: 魔女複製體 - 卡洛菲斯提莉二重身",
+          "tooltip": "選擇是否參加北島 CE 50\"魔女複製體 - 卡洛菲斯提莉二重身\""
+        },
+        "do_north_horn_ce51": {
+          "label": "北島 CE 51: 純白守護者 - 雪石膏之劍",
+          "tooltip": "選擇是否參加北島 CE 51\"純白守護者 - 雪石膏之劍\""
+        },
+        "do_north_horn_ce52": {
+          "label": "北島 CE 52: 禁書化形 - 古術魔典",
+          "tooltip": "選擇是否參加北島 CE 52\"禁書化形 - 古術魔典\""
+        },
+        "do_north_horn_ce53": {
+          "label": "北島 CE 53: 暗紅屍骸 - 赤龍",
+          "tooltip": "選擇是否參加北島 CE 53\"暗紅屍骸 - 赤龍\""
+        },
+        "do_north_horn_ce54": {
+          "label": "北島 CE 54: 暴食咒鬼 - 阿爾戈爾",
+          "tooltip": "選擇是否參加北島 CE 54\"暴食咒鬼 - 阿爾戈爾\""
+        },
+        "do_north_horn_ce55": {
+          "label": "北島 CE 55: 殘暴的母蜘蛛 - 新月阿剌克涅",
+          "tooltip": "選擇是否參加北島 CE 55\"殘暴的母蜘蛛 - 新月阿剌克涅\""
+        },
+        "do_north_horn_ce56": {
+          "label": "北島 CE 56: 叛逆使魔 - 負隅寶石獸",
+          "tooltip": "選擇是否參加北島 CE 56\"叛逆使魔 - 負隅寶石獸\""
+        },
+        "do_north_horn_ce57": {
+          "label": "北島 CE 57: 天道好輪回 - 魔亡靈法師",
+          "tooltip": "選擇是否參加北島 CE 57\"天道好輪回 - 魔亡靈法師\""
+        },
+        "do_north_horn_ce58": {
+          "label": "北島 CE 58: 求道的人造人 - 神木巨人",
+          "tooltip": "選擇是否參加北島 CE 58\"求道的人造人 - 神木巨人\""
+        },
+        "do_north_horn_ce59": {
+          "label": "北島 CE 59: 詛咒的繼承者 - 慘白魔人",
+          "tooltip": "選擇是否參加北島 CE 59\"詛咒的繼承者 - 慘白魔人\""
+        },
+        "do_north_horn_ce60": {
+          "label": "北島 CE 60: 魔法軍團 - 小小法師",
+          "tooltip": "選擇是否參加北島 CE 60\"魔法軍團 - 小小法師\""
+        },
+        "do_north_horn_ce61": {
+          "label": "北島 CE 61: 孤島的綁架犯 - 誘拐魔",
+          "tooltip": "選擇是否參加北島 CE 61\"孤島的綁架犯 - 誘拐魔\""
+        },
+        "do_north_horn_ce62": {
+          "label": "北島 CE 62: 蘇醒的多頭龍 - 魔許德拉",
+          "tooltip": "選擇是否參加北島 CE 62\"蘇醒的多頭龍 - 魔許德拉\""
+        },
+        "do_north_horn_ce63": {
+          "label": "北島 CE 63: 擬態使魔 - 變形法師",
+          "tooltip": "選擇是否參加北島 CE 63\"擬態使魔 - 變形法師\""
+        },
+        "do_north_horn_fate2072": {
+          "label": "北島 FATE 2072: 被欺負的魔法罐",
+          "tooltip": "選擇是否參加北島 FATE 2072\"被欺負的魔法罐\""
+        },
+        "do_north_horn_fate2073": {
+          "label": "北島 FATE 2073: 被吹飛的魔法罐",
+          "tooltip": "選擇是否參加北島 FATE 2073\"被吹飛的魔法罐\""
+        },
+        "do_north_horn_fate2074": {
+          "label": "北島 FATE 2074: 暴力牛魔 - 好戰彌諾陶洛斯",
+          "tooltip": "選擇是否參加北島 FATE 2074\"暴力牛魔 - 好戰彌諾陶洛斯\""
+        },
+        "do_north_horn_fate2075": {
+          "label": "北島 FATE 2075: 詛咒寶珠 - 邪瞳",
+          "tooltip": "選擇是否參加北島 FATE 2075\"詛咒寶珠 - 邪瞳\""
+        },
+        "do_north_horn_fate2076": {
+          "label": "北島 FATE 2076: 水邊暴君 - 統領奇美拉",
+          "tooltip": "選擇是否參加北島 FATE 2076\"水邊暴君 - 統領奇美拉\""
+        },
+        "do_north_horn_fate2077": {
+          "label": "北島 FATE 2077: 歷戰水馬 - 凱爾派總領",
+          "tooltip": "選擇是否參加北島 FATE 2077\"歷戰水馬 - 凱爾派總領\""
+        },
+        "do_north_horn_fate2078": {
+          "label": "北島 FATE 2078: 魔界的嘆息 - 妖艷魔花珊迪",
+          "tooltip": "選擇是否參加北島 FATE 2078\"魔界的嘆息 - 妖艷魔花珊迪\""
+        },
+        "do_north_horn_fate2079": {
+          "label": "北島 FATE 2079: 自怨自艾的歌手 - 伊阿姆柏",
+          "tooltip": "選擇是否參加北島 FATE 2079\"自怨自艾的歌手 - 伊阿姆柏\""
+        },
+        "do_north_horn_fate2080": {
+          "label": "北島 FATE 2080: 狼占狗窩 - 遺跡冰狼",
+          "tooltip": "選擇是否參加北島 FATE 2080\"狼占狗窩 - 遺跡冰狼\""
+        },
+        "do_north_horn_fate2081": {
+          "label": "北島 FATE 2081: 腐壞街道的守護者 - 忍耐基路伯",
+          "tooltip": "選擇是否參加北島 FATE 2081\"腐壞街道的守護者 - 忍耐基路伯\""
+        },
+        "do_north_horn_fate2082": {
+          "label": "北島 FATE 2082: 駕馭自然的巨獸 - 呼風獅鷲",
+          "tooltip": "選擇是否參加北島 FATE 2082\"駕馭自然的巨獸 - 呼風獅鷲\""
+        },
+        "do_north_horn_fate2083": {
+          "label": "北島 FATE 2083: 仿製的蛇人偶 - 半靈美杜莎",
+          "tooltip": "選擇是否參加北島 FATE 2083\"仿製的蛇人偶 - 半靈美杜莎\""
+        },
+        "do_north_horn_fate2084": {
+          "label": "北島 FATE 2084: 高傲的雷獸 - 新月女王",
+          "tooltip": "選擇是否參加北島 FATE 2084\"高傲的雷獸 - 新月女王\""
+        },
+        "prefer_pot_fates": {
+          "label": "魔法罐優先",
+          "tooltip": "魔法罐 FATE 在場時優先去打, 並且不接 CE. 開啟後即使事件開關裡沒勾這個罐子也會去."
+        },
+        "preposition_to_pots": {
+          "label": "提前前往魔法罐刷新點",
+          "tooltip": "按刷新周期推算下一個魔法罐, 出現前先到罐子附近等待."
+        },
+        "pot_spawn_lead_minutes": {
+          "label": "提前抵達時間 (分鐘)",
+          "tooltip": "下一個魔法罐出現前多少分鐘出發去等候."
+        },
+        "farm_pot_chests": {
+          "label": "魔法罐結束後自動尋寶",
+          "tooltip": "打完魔法罐獲得尋寶狀態後, 自動使用藥水, 按羅盤提示找到寶箱並打開."
+        },
+        "farm_reroll_pot_chests": {
+          "label": "搜尋第二次機會的寶箱位置",
+          "tooltip": "寶箱可能刷在二次機會的點位上, 開啟後這些點位也一起搜尋."
+        },
+        "pot_fate_cutoff_minutes": {
+          "label": "魔法罐刷新前停止接取 FATE (分鐘)",
+          "tooltip": "離下一個魔法罐出現不足設定的分鐘數時, 不再開始普通 FATE, 還沒開打的也會放棄. 0 為不限制."
+        },
+        "pot_critical_encounter_cutoff_minutes": {
+          "label": "魔法罐刷新前停止接取 CE (分鐘)",
+          "tooltip": "離下一個魔法罐出現不足設定的分鐘數時, 不再開始新的 CE. 0 為不限制."
+        },
+        "min_pot_fate_minutes_remaining": {
+          "label": "魔法罐最少剩餘時間 (分鐘)",
+          "tooltip": "魔法罐 FATE 剩餘時間少於設定的分鐘數就不去. 0 為總是去."
+        },
+        "max_fate_progress_percent": {
+          "label": "FATE 進度上限 (%)",
+          "tooltip": "FATE 進度達到這個百分比就不去了, 趕路途中達到也會放棄. 0 為不限制."
+        },
+        "leave_fate_travel_for_ce_seconds": {
+          "label": "去 FATE 途中改去 CE (秒)",
+          "tooltip": "還沒開打的 FATE, 遇到報名剩餘不超過設定的秒數的 CE 時改去 CE. 0 為只要有能去的 CE 就改去. 剩餘不到 45 秒 (開了 CE 延遲出發時再加最大延遲)的 CE 本來就不會去, 所以設得比這個小不會觸發."
+        },
+        "leave_engaged_fate_for_critical_encounter": {
+          "label": "打 FATE 打到一半也去 CE",
+          "tooltip": "已經在打的普通 FATE 也會按上面的時間改去 CE, 魔法罐除外. 離開時可能還在戰鬥中."
+        },
+        "enable_automatic_treasure_hunt": {
+          "label": "活動間隙自動尋寶",
+          "tooltip": "自動模式待機時, 寶箱數量達到尋寶設定裡的最低比例就自動開始尋寶, 尋寶結束後要再打完一個活動才會重新開始."
+        },
+        "pause_auto_treasure_hunt_for_fates": {
+          "label": "有 FATE 時暫停尋寶",
+          "tooltip": "尋寶途中出現可以去的 FATE 時暫停尋寶去打 FATE, 打完再繼續."
+        },
+        "pause_auto_treasure_hunt_for_pots": {
+          "label": "魔法罐時暫停尋寶",
+          "tooltip": "魔法罐在場, 快要出現或正在開魔法罐寶箱時暫停尋寶."
+        },
+        "pause_auto_treasure_hunt_for_critical_encounters": {
+          "label": "有 CE 時暫停尋寶",
+          "tooltip": "尋寶途中出現可以報名的 CE 時暫停尋寶去打 CE (脫戰後才會暫停)."
+        },
+        "auto_repair_threshold": {
+          "label": "自動修理門檻 (%)",
+          "tooltip": "在營地待機時, 身上任一裝備耐久不高於這個百分比就自動修理. 0 為關閉."
+        },
+        "auto_repair_method": {
+          "label": "修理方式",
+          "tooltip": "自己修理需要暗物質. 找修理工時, 附近 50 米內沒有修理工會改為自己修理.",
+          "self": "自己修理",
+          "mender": "找修理工",
+          "prefer_mender": "優先找修理工"
+        },
+        "auto_register_for_forked_tower": {
+          "label": "蛇塔報名時自動走到報名點",
+          "tooltip": "分歧之塔開放報名時, 放下手上還沒開始的 FATE/CE, 走到報名點等待傳送. 北島需要知識等級 40.南島血之塔的密文仍需自己去交. 進塔後自動關閉自動模式."
+        },
+        "stay_mounted_while_waiting": {
+          "label": "等待時不下坐騎",
+          "tooltip": "在 CE 報名點, 魔法罐等候和蛇塔報名點等待時保持坐騎, 開打時再下."
+        },
+        "max_return_delay_seconds": {
+          "label": "回城前隨機等待 (秒)",
+          "tooltip": "FATE/CE 結束後回營地前, 額外隨機等待 0 到設定的秒數. 0 為不等待."
+        },
+        "enable_triage_mode": {
+          "label": "救人模式",
+          "tooltip": "FATE/CE 結束後, 換成輔助藥劑師或輔助白魔法師復活附近倒地的玩家 (已有復活的跳過), 完成後換回原來的輔助職業再繼續. 最多 90 秒, 進入戰鬥會中止."
+        },
+        "preferred_triage_raise_job": {
+          "label": "優先使用的復活輔助職業",
+          "tooltip": "選取的職業沒解鎖時用另一個.",
+          "chemist": "藥劑師",
+          "white_mage": "白魔法師"
+        },
+        "stop_after_return": {
+          "label": "回城傳送後停下 (只傳送不走路)",
+          "tooltip": "去 FATE/CE 時只負責回城和以太之光傳送, 落地後上坐騎並關閉自動執行, 剩下的路自己走, 目標就在附近不需要傳送時也會直接停下. 重新開啟自動執行即可繼續."
+        }
+      },
+      "panel": {
+        "title": "自動模式",
+        "activity": {
+          "label": "執行",
+          "none": "無",
+          "refreshing": "目標資料刷新中"
+        },
+        "activity_state": {
+          "label": "執行狀態",
+          "none": "等待執行",
+          "states": {
+            "idle": "待機",
+            "pathfinding": "正在前往目標",
+            "waiting_to_start_ce": "等待 CE 開始",
+            "participating": "正在參戰",
+            "done": "已完成",
+            "unknown": "未知狀態",
+            "waiting_for_pot": "等待魔法罐出現",
+            "waiting_for_forked_tower": "在蛇塔報名點等待"
+          }
+        },
+        "rotation": {
+          "state": "換島",
+          "remaining": "剩餘時間",
+          "population": "島內人數",
+          "states": {
+            "idle": "未啟動",
+            "monitoring": "監控中",
+            "waitingforexit": "等待離島",
+            "cooldown": "等待15秒後重新進入",
+            "waitingforentry": "等待重新進入",
+            "failed": "異常後已停止"
+          }
+        },
+        "lens": {
+          "title": "BOCCHI 自動模式",
+          "toggle_illegal_mode": "開啟或關閉自動模式",
+          "disabled": "自動模式尚未啟用."
+        },
+        "pots": {
+          "label": "魔法罐",
+          "active": "{0} 進行中",
+          "next": "下一個: {0}, 約 {1} 後出現 ({2})",
+          "any_moment": "隨時出現",
+          "remote": "共享資料",
+          "local": "本地觀測",
+          "farming": "正在找 {0} 的寶箱 (剩餘 {1} 個點位)",
+          "waiting_for": "等候等待 {0}",
+          "names": {
+            "1976": "幸福的魔法罐",
+            "1977": "瑟瑟發抖的魔法罐",
+            "2072": "被欺負的魔法罐",
+            "2073": "被吹飛的魔法罐"
+          }
+        },
+        "pots_and_treasure": {
+          "start": "開始罐子與尋寶",
+          "stop": "停止罐子與尋寶",
+          "tooltip": "只打魔法罐 (不打 CE 和其他 FATE), 罐子之間的空檔自動尋寶, 罐子快出現時暫停尋寶去等候.",
+          "mode": "模式",
+          "label": "罐子與尋寶"
+        },
+        "managed_hunt": {
+          "label": "自動尋寶",
+          "running": "尋寶中",
+          "paused": "已暫停 ({0})"
+        },
+        "forked_tower": {
+          "waiting_for": "在報名點等待 {0}"
+        },
+        "completionist": {
+          "start": "開始收集模式",
+          "stop": "停止收集模式",
+          "tooltip": "只去打能掉你還沒有的野外筆記 (怪物筆記)的 FATE 和 CE, 不看事件開關.",
+          "label": "收集模式",
+          "checklist": "野外筆記與輔助職業清單",
+          "outside_zone": "不在新月島內.",
+          "jobs": "輔助職業"
+        }
+      },
+      "run_state": {
+        "vnavmesh_missing": "未安裝 vnavmesh",
+        "vnavmesh_not_loaded": "vnavmesh 未載入",
+        "vnavmesh_unknown": "vnavmesh 狀態未知",
+        "lifestream_not_loaded": "Lifestream 未載入",
+        "waiting_dependencies": "正在等待導航依賴",
+        "preparing_entry": "正在準備入島",
+        "waiting_vnavmesh": "正在等待 vnavmesh",
+        "waiting_lifestream": "正在等待 Lifestream",
+        "entry_request_failed": "無法申請進入設定的新月島區域",
+        "entry_preparation_failed": "入島準備失敗"
+      },
+      "messages": {
+        "off": "[BOCCHI] 自動模式關閉",
+        "on": "[BOCCHI] 自動模式啟動",
+        "start_failed": "[BOCCHI] 自動化啟動失敗: {0}.",
+        "automation_disabled": "[BOCCHI] 自動化已停用: {0}.",
+        "rotation": {
+          "exit": "[BOCCHI] 換島: 正在退出目前區域.",
+          "entry": "[BOCCHI] 換島: 正在申請重新進入之前的區域.",
+          "initial_entry": "[BOCCHI] 自動模式: 正在申請進入設定的新月島區域.",
+          "entry_unavailable": "[BOCCHI] 自動模式已開啟, 但無法申請入島. 請確認DailyRoutines已載入後, 關閉並重新開啟自動模式.",
+          "modules_enabling": "[BOCCHI] 正在自動啟用副本進入所需的 DailyRoutines 模組.",
+          "failed": "[BOCCHI] 換島因超時, DailyRoutines 或所選退本插件不可用而停止. 處理問題後請關閉並重新開啟自動模式.",
+          "leave_unavailable": "[BOCCHI] 換島需要 {0} 的即刻退本 ({1})才能退本, 但沒有偵測到 {0}. 請安裝 {0} 並在其中開啟即刻退本, 或在設定裡換一個退本插件, 然後關閉並重新開啟自動模式."
+        },
+        "forked_tower_offer_ciphers": "[BOCCHI] 已到達血之塔報名點. 記得去旁邊的祭壇交密文, 自動模式不會代交.",
+        "forked_tower_on_pad": "[BOCCHI] 已到達魔之塔報名點, 等待傳送.",
+        "forked_tower_entered": "[BOCCHI] 已進入分歧之塔, 自動模式已關閉.",
+        "stopped_after_return": "[BOCCHI] 已在前往 {0} 的路上停下 (回城傳送後停下), 自動執行已關閉, 請自己走過去."
+      }
+    }
+  }
+}

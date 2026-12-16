@@ -1,0 +1,70 @@
+{
+  "modules": {
+    "forked_tower": {
+      "config": {
+        "title": "分歧之塔設定",
+        "draw_potential_trap_positions": {
+          "label": "顯示隱藏陷阱位置",
+          "tooltip": "啟用範圍內陷阱生成位置的顯示功能"
+        },
+        "draw_simple_mode": {
+          "label": "簡易繪製模式",
+          "tooltip": "以輪廓線方式顯示陷阱位置"
+        },
+        "draw_outline_for_complex_mode": {
+          "label": "複雜模式繪製",
+          "tooltip": "使用複雜渲染器繪製, 這樣你就可以透過牆壁看到它們"
+        },
+        "trap_draw_range": {
+          "label": "陷阱顯示範圍",
+          "tooltip": "顯示玩家周圍已知陷阱的半徑 (單位: 米)"
+        },
+        "trap_draw_color": {
+          "label": "常規陷阱顏色",
+          "tooltip": "用於顯示常規陷阱標記的顏色"
+        },
+        "big_trap_draw_color": {
+          "label": "大型陷阱顏色",
+          "tooltip": "用於顯示大型或更危險陷阱標記的顏色"
+        },
+        "draw_small_trap_range": {
+          "label": "顯示小型陷阱爆炸範圍",
+          "tooltip": "僅對已發現的陷阱生效 (範圍仍在最終確定中)"
+        },
+        "draw_big_trap_range": {
+          "label": "顯示大型陷阱爆炸範圍",
+          "tooltip": "僅對已發現的陷阱生效 (範圍仍在最終確定中)"
+        },
+        "draw_element_sectors": {
+          "label": "繪製元素扇區 (雷/火/冰)",
+          "tooltip": "在魔之塔/超魔之塔中繪製元素扇區 (60 度 扇形及其對側, 雷為藍紫色, 火為橙色, 冰為青色)"
+        },
+        "draw_element_rings": {
+          "label": "繪製元素環",
+          "tooltip": "繪製元素環命中區 (雷/火/冰, 與扇區同形狀)"
+        },
+        "draw_element_balls": {
+          "label": "繪製元素球",
+          "tooltip": "繪製雷球/火球/冰球位置提示"
+        },
+        "element_draw_range": {
+          "label": "元素繪製範圍",
+          "tooltip": "繪製元素雷區的半徑範圍 (米)"
+        },
+        "stop_rendering_complete_groups": {
+          "label": "停止顯示已被探出的陷阱",
+          "tooltip": "停止繪製已被探出的陷阱位置 (此功能正在開發中)"
+        }
+      },
+      "panel": {
+        "title": "分歧之塔",
+        "tower": "目前塔",
+        "dynamic_event_id": "動態事件 ID",
+        "tower_id": "本次塔 ID",
+        "tower_id_tooltip": "該標識只對應你目前這一輪分歧之塔.",
+        "discovered_traps": "已發現陷阱",
+        "unmapped_traps": "未建模陷阱"
+      }
+    }
+  }
+}

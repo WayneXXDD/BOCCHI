@@ -151,6 +151,8 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
         });
     }
 
+    private System.IDisposable? fontScope;
+
     public override void PreDraw()
     {
         if (compactTitleBarButton != null)
@@ -170,10 +172,13 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
             luminStyleScope.RecordVar();
         }
         base.PreDraw();
+        fontScope = BocchiFont.Push();
     }
 
     public override void PostDraw()
     {
+        fontScope?.Dispose();
+        fontScope = null;
         base.PostDraw();
         luminStyleScope?.Dispose();
         luminStyleScope = null;
@@ -378,7 +383,7 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
             catch (Exception ex)
             {
                 Svc.Log.Error(ex, $"DR command failed: {prefix}{id}");
-                Svc.Chat.PrintError($"[BOCCHI] DR 指令執行失敗 ({id})，已停止後續指令。");
+                Svc.Chat.PrintError($"[BOCCHI] DR 指令執行失敗 ({id}), 已停止後續指令.");
             }
             return;
         }
@@ -764,7 +769,7 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
         ImGui.SameLine(0f, 5f);
         ImGui.TextUnformatted(GetStateLabel(snapshot.State));
         ImGui.SameLine(0f, 8f);
-        ImGui.TextDisabled($"· {GetOperationLabel(snapshot.Operation)}");
+        ImGui.TextDisabled($"- {GetOperationLabel(snapshot.Operation)}");
         if (!compact && snapshot.Source != BocchiOperationSource.None)
         {
             ImGui.SameLine(0f, 6f);
@@ -890,7 +895,7 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
             }
 
             var state = automator.automator.Activity?.state.ToString();
-            return string.IsNullOrEmpty(state) ? name : $"{name}（{state}）";
+            return string.IsNullOrEmpty(state) ? name : $"{name} ({state})";
         }
         catch (AccessViolationException)
         {

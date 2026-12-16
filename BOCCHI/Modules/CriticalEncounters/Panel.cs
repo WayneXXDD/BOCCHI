@@ -141,19 +141,19 @@ public class Panel
             ImGui.TextUnformatted($"{ev.Name}:");
 
             var time = module.Tracker.TowerTimer.GetTimeToForkedTowerSpawn(eventId, ev.State);
-            OcelotUi.Indent(() => { OcelotUi.LabelledValue("两歧塔出现预计还需", $"{time:mm\\:ss}"); });
+            OcelotUi.Indent(() => { OcelotUi.LabelledValue("分歧之塔出現預計還需", $"{time:mm\\:ss}"); });
         }
         else
         {
             ImGui.TextUnformatted($"{ev.Name}:");
 
             var time = module.Tracker.TowerTimer.GetTimeRemainingToRegister(ev);
-            OcelotUi.Indent(() => { OcelotUi.LabelledValue("两歧塔报名时间", $"{time:mm\\:ss}"); });
+            OcelotUi.Indent(() => { OcelotUi.LabelledValue("分歧之塔報名時間", $"{time:mm\\:ss}"); });
         }
 
         OcelotUi.Indent(32, () =>
         {
-            OcelotUi.LabelledValue("紧急遭遇战已完成", state.CriticalEncountersCompleted);
+            OcelotUi.LabelledValue("緊急遭遇戰已完成", state.CriticalEncountersCompleted);
             OcelotUi.LabelledValue("FATE已完成", state.FatesCompleted);
         });
 
@@ -189,10 +189,10 @@ public class Panel
             var marker = ev.MapMarker.Position;
             OcelotUi.Indent(() =>
             {
-                OcelotUi.LabelledValue("平台范围", "待实机精准采集");
-                OcelotUi.LabelledValue("事件标记坐标", $"{marker.X:F3}, {marker.Y:F3}, {marker.Z:F3}");
+                OcelotUi.LabelledValue("平台範圍", "待實機精準採集");
+                OcelotUi.LabelledValue("事件標記座標", $"{marker.X:F3}, {marker.Y:F3}, {marker.Z:F3}");
 
-                if (ImGui.Button($"保存并复制塔采集数据##tower-capture-{eventId}"))
+                if (ImGui.Button($"儲存並複製塔採集資料##tower-capture-{eventId}"))
                 {
                     try
                     {
@@ -206,10 +206,10 @@ public class Panel
 
                 if (lastTowerCaptures.TryGetValue(eventId, out var capture))
                 {
-                    ImGui.TextWrapped($"已保存：{capture.Path}");
+                    ImGui.TextWrapped($"已儲存: {capture.Path}");
                     if (!string.IsNullOrEmpty(capture.ClipboardError))
                     {
-                        ImGui.TextWrapped($"剪贴板复制失败：{capture.ClipboardError}");
+                        ImGui.TextWrapped($"剪貼簿複製失敗: {capture.ClipboardError}");
                     }
                 }
             });

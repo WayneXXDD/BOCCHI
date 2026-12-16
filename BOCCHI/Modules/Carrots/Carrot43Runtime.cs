@@ -13,6 +13,27 @@ namespace BOCCHI.Modules.Carrots;
 // This facade is the only North Horn entry point. The 3.6.3 hunter remains South-Horn-only.
 public sealed class Carrot43Runtime
 {
+    private static string SafetyLabel(CarrotSafetyPhase phase) => phase switch
+    {
+        CarrotSafetyPhase.Retreating => "安全狀態: 撤退中",
+        CarrotSafetyPhase.Settling => "安全狀態: 等待脫戰",
+        CarrotSafetyPhase.Dead => "安全狀態: 等待復活",
+        CarrotSafetyPhase.Reviving => "安全狀態: 復活中",
+        _ => "安全狀態: 待機"
+    };
+
+    private static string HuntLabel(CarrotHuntPhase phase) => phase switch
+    {
+        CarrotHuntPhase.Pathing => "胡蘿蔔搜尋: 尋路中",
+        CarrotHuntPhase.UsingItem => "胡蘿蔔搜尋: 使用道具",
+        CarrotHuntPhase.WaitingForBunny => "胡蘿蔔搜尋: 等待兔子",
+        CarrotHuntPhase.OpeningBunny => "胡蘿蔔搜尋: 與兔子互動",
+        CarrotHuntPhase.ApproachingAetheryte => "胡蘿蔔搜尋: 前往水晶",
+        CarrotHuntPhase.Teleporting => "胡蘿蔔搜尋: 傳送中",
+        CarrotHuntPhase.Returning => "胡蘿蔔搜尋: 返回中",
+        _ => "胡蘿蔔搜尋: 待機"
+    };
+
     public Core Core { get; }
     private readonly CarrotsModule module;
     private readonly LegacyNavigation navigation;
@@ -182,8 +203,8 @@ public sealed class Carrot43Runtime
             ImGui.SameLine();
             if (ImGui.Button(I18N.T("hunter.recalculate.label"))) Core.Recalculate();
         }
-        if (safety.Phase != CarrotSafetyPhase.Idle) ImGui.TextUnformatted($"Safety: {safety.Phase}");
-        ImGui.TextUnformatted($"Carrot Hunt 4.3: {Core.Phase} | {Core.Elapsed:mm\\:ss} | Fortune Carrot: {Core.FortuneCarrotsRemaining}");
+        if (safety.Phase != CarrotSafetyPhase.Idle) ImGui.TextUnformatted($"{SafetyLabel(safety.Phase)}");
+        ImGui.TextUnformatted($"{HuntLabel(Core.Phase)} | {Core.Elapsed:mm\\:ss} | Fortune Carrot: {Core.FortuneCarrotsRemaining}");
     }
 
     private sealed class SafetyHost(Carrot43Runtime owner) : ICarrotSafetyHost

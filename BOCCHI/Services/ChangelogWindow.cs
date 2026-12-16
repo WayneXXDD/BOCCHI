@@ -70,6 +70,21 @@ public class ChangelogWindow : OcelotWindow
         MarkSeen();
     }
 
+    private System.IDisposable? fontScope;
+
+    public override void PreDraw()
+    {
+        base.PreDraw();
+        fontScope = BocchiFont.Push();
+    }
+
+    public override void PostDraw()
+    {
+        fontScope?.Dispose();
+        fontScope = null;
+        base.PostDraw();
+    }
+
     protected override void Render(RenderContext context)
     {
         if (lines.Count == 0)

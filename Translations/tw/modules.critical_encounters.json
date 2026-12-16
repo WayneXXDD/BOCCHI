@@ -1,0 +1,102 @@
+{
+  "modules": {
+    "critical_encounters": {
+      "config": {
+        "title": "CE 設定",
+        "track_forked_tower": {
+          "label": "追蹤分歧之塔",
+          "tooltip": "記錄分歧之塔最後結束的時間"
+        },
+        "log_spawn": {
+          "label": "CE 出現/消失時輸出聊天訊息",
+          "tooltip": "當 CE 出現或消失時, 在聊天視窗輸出一條訊息"
+        },
+        "alert_all": {
+          "label": "CE 出現時通知",
+          "tooltip": "當任何 CE 出現時播放提示音"
+        },
+        "alert_azurite": {
+          "label": "通知藍色半魂晶的 CE",
+          "tooltip": "當掉落藍色半魂晶的 CE 出現時播放提示音"
+        },
+        "alert_verdigris": {
+          "label": "通知綠色半魂晶的 CE",
+          "tooltip": "當掉落綠色半魂晶的 CE 出現時播放提示音"
+        },
+        "alert_malachite": {
+          "label": "通知青色半魂晶的 CE",
+          "tooltip": "當掉落青色半魂晶的 CE 出現時播放提示音"
+        },
+        "alert_realgar": {
+          "label": "通知紅色半魂晶的 CE",
+          "tooltip": "當掉落紅色半魂晶的 CE 出現時播放提示音"
+        },
+        "alert_caput_mortuum": {
+          "label": "通知紫色半魂晶的 CE",
+          "tooltip": "當掉落紫色半魂晶的 CE 出現時播放提示音"
+        },
+        "alert_orpiment": {
+          "label": "通知黃色半魂晶的 CE",
+          "tooltip": "當掉落黃色半魂晶的 CE 出現時播放提示音"
+        },
+        "alert_investigation_records": {
+          "label": "通知掉落調查記錄的 CE",
+          "tooltip": "當已知掉落調查記錄的 CE 出現時播放提示音"
+        },
+        "alert_oracle": {
+          "label": "通知掉落靈魂碎晶: 預言家的 CE",
+          "tooltip": "當掉落靈魂碎晶: 預言家的 CE 出現時播放提示音"
+        },
+        "alert_berserker": {
+          "label": "通知掉落靈魂碎晶: 狂戰士的 CE",
+          "tooltip": "當掉落靈魂碎晶: 狂戰士的 CE 出現時播放提示音"
+        },
+        "alert_ranger": {
+          "label": "通知掉落靈魂碎晶: 獵人的 CE",
+          "tooltip": "當掉落靈魂碎晶: 獵人的 CE 出現時播放提示音"
+        },
+        "alert_ninja": {
+          "label": "靈魂碎晶: 忍者提醒 (來源待確認)",
+          "tooltip": "國服 7.55 已確認該物品, 但尚未確認產出事件, 確認映射前此提醒不會觸發."
+        },
+        "alert_black_mage": {
+          "label": "靈魂碎晶: 黑魔法師提醒 (來源待確認)",
+          "tooltip": "國服 7.55 已確認該物品, 但尚未確認產出事件, 確認映射前此提醒不會觸發."
+        },
+        "alert_white_mage": {
+          "label": "靈魂碎晶: 白魔法師提醒 (來源待確認)",
+          "tooltip": "國服 7.55 已確認該物品, 但尚未確認產出事件, 確認映射前此提醒不會觸發."
+        },
+        "alert_dragoon": {
+          "label": "靈魂碎晶: 龍騎士提醒 (來源待確認)",
+          "tooltip": "國服 7.55 已確認該物品, 但尚未確認產出事件, 確認映射前此提醒不會觸發."
+        },
+        "alert_summoner": {
+          "label": "靈魂碎晶: 召喚師提醒 (來源待確認)",
+          "tooltip": "國服 7.55 已確認該物品, 但尚未確認產出事件, 確認映射前此提醒不會觸發."
+        },
+        "alert_blue_mage": {
+          "label": "靈魂碎晶: 青魔法師提醒 (來源待確認)",
+          "tooltip": "國服 7.55 已確認該物品, 但尚未確認產出事件, 確認映射前此提醒不會觸發."
+        },
+        "alert_red_mage": {
+          "label": "靈魂碎晶: 赤魔法師提醒 (來源待確認)",
+          "tooltip": "國服 7.55 已確認該物品, 但尚未確認產出事件, 確認映射前此提醒不會觸發."
+        },
+        "alert_necromancer": {
+          "label": "靈魂碎晶: 亡靈法師提醒 (來源待確認)",
+          "tooltip": "國服 7.55 已確認該物品, 但尚未確認產出事件, 確認映射前此提醒不會觸發."
+        }
+      },
+      "panel": {
+        "title": "緊急遭遇戰",
+        "none": "目前無活躍的 CE",
+        "outside_detail": "進入新月島後顯示.",
+        "waiting_detail": "報名中或戰鬥中的 CE 會自動顯示.",
+        "register": "準備中",
+        "warmup": "開始中",
+        "estimated": "預計"
+      }
+    }
+  }
+}

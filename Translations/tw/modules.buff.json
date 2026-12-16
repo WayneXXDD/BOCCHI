@@ -1,0 +1,44 @@
+{
+  "modules": {
+    "buff": {
+      "config": {
+        "title": "Buff 設定",
+        "apply_romeos_ballad": {
+          "label": "使用愛之歌",
+          "tooltip": "使用輔助職業吟游詩人的Buff\"愛之歌\""
+        },
+        "apply_enduring_fortitude": {
+          "label": "使用祈禱",
+          "tooltip": "使用輔助職業騎士的Buff\"祈禱\""
+        },
+        "apply_fleetfooted": {
+          "label": "使用架招",
+          "tooltip": "使用輔助職業武僧的Buff\"架招\""
+        },
+        "apply_quicker_step": {
+          "label": "使用快步",
+          "tooltip": "使用輔助職業舞者的Buff\"快步\""
+        },
+        "use_inquiring_mind": {
+          "label": "使用探求心",
+          "tooltip": "使用輔助職業自由人的\"探求心\"代替逐個切換輔助職業施加Buff"
+        },
+        "reapply_threshold": {
+          "label": "重新使用門檻",
+          "tooltip": "在自動執行期間如果Buff時長低於此時間, 將會更新Buff"
+        }
+      },
+      "panel": {
+        "title": "Buff",
+        "button": {
+          "tooltip": "切換到啟用的每個Buff的輔助職業, 使用Buff技能, 然後切換回原來的輔助職業."
+        },
+        "status": {
+          "queued": "已排隊, 正在申請 Buff",
+          "available": "可申請",
+          "move_near_crystal": "靠近知識水晶後可申請"
+        }
+      }
+    }
+  }
+}
