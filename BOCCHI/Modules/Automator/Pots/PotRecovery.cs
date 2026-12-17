@@ -12,6 +12,22 @@ public sealed class PotSearchProgress
     private int count;
     private int repeats;
     private readonly HashSet<Vector3> skipped = new();
+    private readonly Queue<(Vector3 Point, int Count)> probes = new(4);
+
+    // ABAB with no narrowing: probe somewhere else before using another elixir.
+    public bool Loop(Vector3 point, int remaining)
+    {
+        if (probes.Count == 4) probes.Dequeue();
+        probes.Enqueue((point, remaining));
+        if (probes.Count < 4 || remaining == 0) return false;
+        var p = probes.ToArray();
+        if (p[1].Count < p[0].Count || p[2].Count < p[1].Count || p[3].Count < p[2].Count ||
+            Vector3.DistanceSquared(p[0].Point, p[2].Point) > 4 ||
+            Vector3.DistanceSquared(p[1].Point, p[3].Point) > 4 ||
+            Vector3.DistanceSquared(p[0].Point, p[1].Point) <= 4) return false;
+        probes.Clear();
+        return true;
+    }
 
     public bool Observe(Vector3 position, PotHintDirection dir, PotHintDistance range, int remaining)
     {

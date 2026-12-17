@@ -46,6 +46,12 @@ public sealed class PotCycleTracker
 
     private readonly Dictionary<uint, PotCycleSnapshot> cycles = new();
 
+    internal void Bind(uint territoryId, PotCycleSnapshot? snapshot)
+    {
+        if (snapshot == null) cycles.Remove(territoryId);
+        else cycles[territoryId] = snapshot;
+    }
+
     public PotCycleSnapshot Get(uint territoryId)
     {
         return cycles.TryGetValue(territoryId, out var snapshot) ? snapshot : PotCycleSnapshot.Empty;

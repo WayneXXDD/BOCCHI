@@ -108,6 +108,27 @@ public sealed class InstanceRotationController
             populationProvider.Update(now, module.Config.MinimumInstancePopulation);
         }
 
+        uint potTarget = 0;
+        if (module.Islands.Ready && stateMachine.State == InstanceRotationState.Monitoring)
+        {
+            if (module.automator.Activity != null || module.automator.PotFarm != null)
+                module.Islands.Cancel();
+            else if (now >= nextPotCheck)
+            {
+                nextPotCheck = now.AddMilliseconds(500);
+                if (!module.SmartPots)
+                    module.Islands.Cancel();
+                else
+                {
+                    var target = module.Islands.Target(now, module.Config, LivePot());
+                    if (target != 0 && SafePotExit(module) && IsDailyRoutinesLoaded() &&
+                        module.Config.InstanceLeaveProvider.IsLoaded() &&
+                        DailyRoutinesModuleBridge.CanLeave(module.Config.InstanceLeaveProvider) &&
+                        EnsureDailyRoutinesCommandModules(module) == DailyRoutinesModuleStatus.Ready)
+                        potTarget = target;
+                }
+            }
+        }
         var input = new InstanceRotationInput(
             enabled,
             Svc.ClientState.TerritoryType,
@@ -115,7 +136,7 @@ public sealed class InstanceRotationController
             TimeSpan.FromMinutes(module.Config.InstanceStayMinutes),
             module.Config.ShouldRotateWhenPopulationLow
             && populationProvider.IsConfirmedBelow(module.Config.MinimumInstancePopulation),
-            dutyTimerProvider.CurrentRemaining);
+            dutyTimerProvider.CurrentRemaining, potTarget);
         var action = stateMachine.Update(now, input);
 
         switch (action)
@@ -470,6 +491,19 @@ public sealed class InstanceRotationController
         TryDispatchPendingEntry(module);
     }
 
+    private DateTimeOffset nextPotCheck;
+
+    private static bool LivePot() => Svc.Fates.Any(f => PotZoneData.IsPotFate(f.FateId));
+
+    private static bool SafePotExit(AutomatorModule module)
+    {
+        var island = module.Islands.Current;
+        return island.Valid && module.SmartPots && island.Territory == Svc.ClientState.TerritoryType
+            && island.Server == BOCCHI.Modules.CeCrowdsource.CeZoneServerId.Current
+            && !PotChestFarm.HasCacheMe()
+            && !module.automator.ManagedHunt.IsManaging && !module.automator.IsPostActivityReturnPending;
+    }
+
     private bool TryDispatchPendingExit(AutomatorModule module)
     {
         if (!pendingExitCommand)
@@ -501,6 +535,15 @@ public sealed class InstanceRotationController
         }
 
         pendingExitCommand = false;
+        var smart = Reason == InstanceRotationReason.PotReady;
+        if (smart && (!CanStart(module) || !SafePotExit(module) ||
+                      module.Islands.Target(DateTimeOffset.UtcNow, module.Config, LivePot()) != stateMachine.PotTarget))
+        {
+            module.Islands.Cancel();
+            stateMachine.Reset();
+            return false;
+        }
+        module.Islands.Leaving(DateTimeOffset.UtcNow, smart);
         PrepareForTransition(module);
         Svc.Log.Info($"Sending instance exit: {leaveProvider.GetLeaveCommand()}");
         Chat.ExecuteCommand(leaveProvider.GetLeaveCommand());

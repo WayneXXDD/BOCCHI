@@ -1010,4 +1010,14 @@ public class AutomatorConfig : ModuleConfig
     [IntRange(1, 100)] public int PotRampart { get; set; } = 80;
     [IntRange(1, 100)] public int PotGuardian { get; set; } = 60;
     [IntRange(1, 100)] public int PotHallowed { get; set; } = 30;
+
+    [Checkbox] public bool PotRotation { get; set; }
+    [Checkbox] public bool PotAlternate { get; set; }
+    [IntRange(5, 25)] public int PotWait { get; set; } = 10;
+    [IntRange(1, 5)] public int PotRetries { get; set; } = 3;
+    [IntRange(1, 30)] public int PotCooldown { get; set; } = 10;
+    [Checkbox] public bool PotRecoveryBoost { get; set; } = true;
+    [Checkbox] public bool PotStatistics { get; set; } = true;
+    [IntRange(0, 100000)] public int PotGoal { get; set; } = 1950;
+    [IntRange(1, 24)] public int PotHours { get; set; } = 15;
 }

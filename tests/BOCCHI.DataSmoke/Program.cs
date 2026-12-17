@@ -35,6 +35,159 @@ static void Assert(bool condition, string message)
     }
 }
 
+static void RunPotIslandTests()
+{
+    var cfg = Newtonsoft.Json.JsonConvert.DeserializeObject<AutomatorConfig>("{}") ?? throw new InvalidOperationException();
+    Assert(!cfg.PotRotation && !cfg.PotAlternate && cfg.PotWait == 10 && cfg.PotRetries == 3 &&
+        cfg.PotStatistics && cfg.PotGoal == 1950 && cfg.PotHours == 15, "Legacy pot settings");
+    cfg.PotRotation = true;
+    cfg.PotAlternate = true;
+    var t = new DateTimeOffset(2026, 12, 17, 9, 0, 0, TimeSpan.Zero);
+    const uint north = ZoneData.NORTHHORN, south = ZoneData.SOUTHHORN;
+    var a = new PotIsland(north, 100);
+    var b = new PotIsland(north, 101);
+    var tracker = new PotCycleTracker();
+    var islands = new PotIslands();
+    void Bind(PotIsland id, DateTimeOffset now)
+    {
+        islands.Unbind(tracker);
+        Assert(!islands.Bind(tracker, id, now) && islands.Bind(tracker, id, now.AddMilliseconds(500)), "Stable ID");
+    }
+    void Live(uint fate, DateTimeOffset now)
+    {
+        tracker.Update(north, fate, now, now);
+        islands.Observe(tracker.Get(north), now);
+        tracker.Update(north, 0, now, now);
+    }
+    Assert(!islands.Bind(tracker, new(north, 0), t) && !islands.Current.Valid, "Unknown ID");
+    Bind(a, t);
+    Live(2073, t);
+    var eta = tracker.Get(north).PredictedNextSpawnAt;
+    Bind(b, t);
+    Assert(!tracker.Get(north).HasKnownAnchor, "Do not mix north timers");
+    Live(2072, t.AddMinutes(1));
+    Bind(a, t.AddMinutes(2));
+    Assert(tracker.Get(north).PredictedNextSpawnAt == eta && tracker.Get(north).PredictedNextPotFateId == 2072, "Restore A");
+    islands.Opened(t.AddMinutes(3));
+    Assert(islands.Target(t.AddMinutes(3), cfg, false) == 0, "Fresh win delay");
+    var when = t.AddMinutes(3).AddSeconds(5);
+    for (var i = 0; i < 3; ++i)
+    {
+        var destination = islands.Target(when, cfg, false);
+        Assert(destination == (i < 2 ? north : south), "Attempt budget and alternating");
+        var sm = new InstanceRotationStateMachine();
+        var input = new InstanceRotationInput(true, north, false, TimeSpan.FromMinutes(170), false,
+            TimeSpan.FromMinutes(140), destination);
+        sm.Update(when, input);
+        Assert(sm.Update(when, input) == InstanceRotationAction.None, "Blocked exit");
+        input = input with { CanStart = true };
+        Assert(sm.Update(when, input) == InstanceRotationAction.RequestExit &&
+               sm.Update(when, input) == InstanceRotationAction.None, "Exit once");
+        islands.Leaving(when, true);
+        input = input with { TerritoryId = 0, PotTarget = 0 };
+        sm.Update(when.AddSeconds(1), input);
+        Assert(sm.Update(when.AddSeconds(15), input) == InstanceRotationAction.None, "Wait outside");
+        Assert(sm.Update(when.AddSeconds(17), input) == (i < 2 ? InstanceRotationAction.EnterNorthHorn :
+            InstanceRotationAction.EnterSouthHorn), "Entry destination");
+        when = when.AddSeconds(25);
+        sm.Update(when, input with { TerritoryId = destination });
+        Assert(sm.State == InstanceRotationState.Monitoring, "Entry complete");
+        Bind(new(destination, 100), when);
+        Assert(islands.Arrived(when, cfg) == (i < 2) && islands.Arrived(when, cfg) == null, "Arrival counted once");
+        Assert(islands.Target(when, cfg, false) == 0, "No immediate re-exit");
+        when = when.AddSeconds(22);
+    }
+    Assert(islands.Cooldown > when, "Backoff");
+    Bind(a, t.AddMinutes(19));
+    islands.Opened(t.AddMinutes(19));
+    Assert(islands.Target(t.AddMinutes(20), cfg, false) == 0, "Stay near spawn");
+    islands.Opened(t.AddMinutes(19));
+    Assert(islands.Target(t.AddMinutes(19).AddSeconds(5), cfg, true) == 0 && !islands.Ready, "Live pot");
+    Bind(a, t.AddMinutes(40));
+    Assert(!tracker.Get(north).HasKnownAnchor, "Expired prediction");
+    islands.Opened(t.AddMinutes(41));
+    Assert(islands.Target(t.AddMinutes(42), cfg, false) == 0, "No timer no exit");
+    Live(2072, t.AddMinutes(43));
+    islands.Opened(t.AddMinutes(44));
+    islands.Cancel();
+    Assert(!islands.Ready && islands.Target(t.AddMinutes(45), cfg, false) == 0, "Manual stop");
+    var pending = t.AddMinutes(46);
+    islands.Opened(pending);
+    Assert(islands.Target(pending.AddSeconds(4), cfg, false) == north &&
+           islands.Target(pending.AddSeconds(5), cfg, true) == 0 && !islands.Ready, "Live spawn before command");
+    cfg.PotAlternate = false;
+    for (var i = 0; i < 4; i++)
+    {
+        islands.Opened(pending);
+        Assert(islands.Target(pending.AddSeconds(5), cfg, false) == north, "North-only default");
+        islands.Cancel();
+    }
+    var legacy = Newtonsoft.Json.JsonConvert.DeserializeObject<AutomatorConfig>(
+        """{"FarmPotChests":true,"PreferPotFates":true,"AutoRotateInstance":true,"InstanceStayMinutes":170,"DirectRsrControl":true,"PotDefense":true,"PotRampart":80,"PotGuardian":60,"PotHallowed":30}""")
+        ?? throw new InvalidOperationException();
+    legacy.PotRotation = true;
+    legacy.PotAlternate = true;
+    legacy.PotWait = 12;
+    legacy.PotRetries = 4;
+    legacy.PotCooldown = 15;
+    legacy.PotRotation = false;
+    var loaded = Newtonsoft.Json.JsonConvert.DeserializeObject<AutomatorConfig>(Newtonsoft.Json.JsonConvert.SerializeObject(legacy));
+    Assert(loaded is { FarmPotChests: true, PreferPotFates: true, AutoRotateInstance: true,
+        InstanceStayMinutes: 170, DirectRsrControl: true, PotDefense: true, PotRampart: 80, PotGuardian: 60,
+        PotHallowed: 30, PotRotation: false, PotAlternate: true, PotWait: 12, PotRetries: 4, PotCooldown: 15 },
+        "Retain defense, rotation settings and hidden controls");
+    islands.Opened(pending);
+    Assert(islands.Target(pending.AddSeconds(4), legacy, false) == 0, "Disabled after opening");
+    islands.Opened(pending);
+    islands.Unbind(tracker);
+    Assert(!islands.Bind(tracker, new(north, 0), pending) && !islands.Ready, "No ID after leaving");
+    Bind(a, pending);
+    islands.Opened(pending);
+    islands.Leaving(pending, true);
+    Bind(new(north, 777), pending.AddSeconds(25));
+    Assert(islands.Arrived(pending.AddSeconds(26), cfg) == false && !islands.Ready, "Wait on unknown island");
+    var ordinary = new PotCycleTracker();
+    ordinary.Update(north, 2072, t, t);
+    var watch = new PotIslands();
+    watch.Bind(ordinary, a, t, false);
+    watch.Bind(ordinary, a, t.AddSeconds(1), false);
+    watch.Unbind(ordinary);
+    Assert(ordinary.Get(north).HasKnownAnchor, "Statistics alone never modify the existing timer");
+    var progress = new PotSearchProgress();
+    var pos = new Vector3(10, 0, 10);
+    Assert(!progress.Loop(pos, 3) && !progress.Loop(Vector3.Zero, 3) &&
+        !progress.Loop(pos, 2) && !progress.Loop(Vector3.Zero, 2) &&
+        !progress.Loop(pos, 2) && progress.Loop(Vector3.Zero, 2), "ABAB only after no progress");
+    var file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json");
+    try
+    {
+        var j = new PotJournal();
+        j.Load(file);
+        for (int i = 0; i <= 3600; ++i) j.Tick(t.AddSeconds(i), true);
+        j.Tick(t.AddHours(1), false);
+        j.Tick(t.AddHours(1).AddSeconds(4), true);
+        Assert(j.TotalSeconds == 3600, "Paused time excluded");
+        j.Finish(t.AddHours(1), true, "opened");
+        j.Finish(t.AddHours(1), false, "timeout");
+        j.Rotation(t.AddHours(1), true);
+        j.Rotation(t.AddHours(1), false);
+        j.Flush();
+        var reload = new PotJournal();
+        reload.Load(file);
+        reload.Tick(t.AddDays(1), false);
+        Assert(reload.Yesterday is { Opened: 1, Failed: 1, Same: 1, Different: 1 } &&
+            reload.Today.Opened == 0 && reload.Total == 1 && reload.Rate == 1, "Daily rollover and reload");
+        File.WriteAllText(file, "invalid");
+        var broken = new PotJournal();
+        broken.Load(file);
+        broken.Finish(t, false, "timeout");
+        broken.Flush();
+        Assert(broken.Error && File.ReadAllText(file) == "invalid", "Never overwrite corrupt data");
+    }
+    finally { File.Delete(file); }
+    Console.WriteLine("Pot islands: stable IDs, independent timers, retries, South, blocked exit, reset, ABAB and statistics passed.");
+}
+
 static void RunCeCrowdsourceTests()
 {
     Assert(CeCrowdsourceObservationPolicy.ShouldUploadCriticalEncounter(
@@ -2242,6 +2395,7 @@ Assert(typeof(CriticalEncounterSnapshot).GetProperties().All(property =>
             "FFXIVClientStructs.FFXIV.Client.Game.UI.MapMarkerData"),
     "Critical Encounter snapshots must copy native strings and map markers into managed values.");
 {
+    RunPotIslandTests();
     var c = Newtonsoft.Json.JsonConvert.DeserializeObject<AutomatorConfig>(
         """{"DirectRsrControl":true,"FarmPotChests":true}""") ?? throw new InvalidOperationException();
     var d = new PotDefense();

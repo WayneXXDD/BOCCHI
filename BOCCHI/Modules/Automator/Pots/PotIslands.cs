@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using BOCCHI.Data;
+
+namespace BOCCHI.Modules.Automator.Pots;
+
+internal readonly record struct PotIsland(uint Territory, uint Server)
+{
+    public bool Valid => Server != 0 && ZoneData.IsOccultCrescentTerritory(Territory);
+}
+
+// Bind only after consecutive samples. Keep only actually observed anchors, never
+// extend a stale prediction into evidence for leaving another instance.
+internal sealed class PotIslands
+{
+    private readonly Dictionary<PotIsland, PotCycleSnapshot> observed = new();
+    private PotIsland sample;
+    private PotIsland departed;
+    private DateTimeOffset leftAt, due, expires, cooldown;
+    private int attempts;
+    private bool armed;
+    public PotIsland Current { get; private set; }
+    public bool Ready => armed && Current.Valid;
+    public DateTimeOffset Cooldown => cooldown;
+    private bool bound;
+    public bool Travelling => departed.Valid;
+
+    public void Cancel()
+    {
+        armed = false;
+        attempts = 0;
+        departed = default;
+    }
+
+    public void Unbind(PotCycleTracker tracker)
+    {
+        if (bound && Current.Valid) tracker.Bind(Current.Territory, null);
+        bound = false;
+        Current = sample = default;
+        armed = false;
+    }
+
+    public bool Bind(PotCycleTracker tracker, PotIsland id, DateTimeOffset now, bool isolate = true)
+    {
+        if (Current == id && id.Valid && bound == isolate) return true;
+        if (Current.Valid && bound != isolate) Unbind(tracker);
+        if (sample != id || !id.Valid)
+        {
+            Unbind(tracker);
+            sample = id;
+            return false;
+        }
+        Current = id;
+        bound = isolate;
+        if (!bound) return true;
+        if (observed.Count > 64)
+        {
+            var stale = new List<PotIsland>();
+            foreach (var entry in observed)
+                if (!Fresh(entry.Value, now)) stale.Add(entry.Key);
+            foreach (var key in stale) observed.Remove(key);
+        }
+        tracker.Bind(id.Territory, observed.TryGetValue(id, out var old) && Fresh(old, now)
+            ? old with { CurrentActivePotFateId = 0 } : null);
+        return true;
+    }
+
+    private static bool Fresh(PotCycleSnapshot s, DateTimeOffset now) =>
+        s.HasPredictedNextPot && s.AnchorSpawnAt <= now.AddMinutes(1)
+        && now <= s.PredictedNextSpawnAt + PotCycleTracker.PredictionStaleGrace;
+
+    public void Observe(PotCycleSnapshot cycle, DateTimeOffset now)
+    {
+        if (!bound || !Current.Valid || cycle.TerritoryId != Current.Territory) return;
+        if (cycle.CurrentActivePotFateId != 0)
+        {
+            armed = false;
+            if (!cycle.IsRemoteAnchor && Fresh(cycle, now)) observed[Current] = cycle;
+        }
+    }
+
+    public void Opened(DateTimeOffset now)
+    {
+        Cancel();
+        if (!bound || !Current.Valid || now < cooldown) return;
+        armed = true;
+        due = now.AddSeconds(3);
+        expires = now.AddMinutes(2);
+    }
+
+    public void Leaving(DateTimeOffset now, bool smart)
+    {
+        departed = Current;
+        leftAt = now;
+        armed = false;
+        if (smart) attempts++;
+        else attempts = 0;
+    }
+
+    public bool? Arrived(DateTimeOffset now, AutomatorConfig cfg)
+    {
+        if (!departed.Valid || !Current.Valid) return null;
+        var same = departed == Current;
+        departed = default;
+        if (now - leftAt > TimeSpan.FromMinutes(3)) { Cancel(); return null; }
+        if (attempts > 0 && attempts >= Math.Clamp(cfg.PotRetries, 1, 5))
+        {
+            cooldown = now.AddMinutes(Math.Clamp(cfg.PotCooldown, 1, 30));
+            Cancel();
+        }
+        else if (attempts > 0)
+        {
+            // Stay on an unknown island; do not spin looking for an imaginary timer.
+            armed = observed.ContainsKey(Current);
+            due = now.AddSeconds(same ? 10 * attempts : 15);
+            expires = now.AddSeconds(90);
+        }
+        return same;
+    }
+
+    public uint Target(DateTimeOffset now, AutomatorConfig cfg, bool live)
+    {
+        if (!Ready) return 0;
+        if (live || now > expires || now < cooldown || !cfg.PotRotation ||
+            !observed.TryGetValue(Current, out var cycle) || !Fresh(cycle, now) ||
+            cycle.PredictedNextSpawnAt - now <= TimeSpan.FromMinutes(
+                Math.Max(Math.Clamp(cfg.PotWait, 5, 25), cfg.PotSpawnLeadMinutes)))
+        {
+            armed = false;
+            return 0;
+        }
+        if (now < due) return 0;
+        if (cfg.PotAlternate && (Current.Territory == ZoneData.SOUTHHORN || attempts >= 2))
+            return Current.Territory == ZoneData.NORTHHORN ? ZoneData.SOUTHHORN : ZoneData.NORTHHORN;
+        return Current.Territory;
+    }
+}

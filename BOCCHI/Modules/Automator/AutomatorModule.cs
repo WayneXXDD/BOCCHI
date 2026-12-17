@@ -1,5 +1,6 @@
 using ECommons.Automation;
 using BOCCHI.Modules.Automator.Pots;
+using Dalamud.Game.ClientState.Conditions;
 using BOCCHI.Modules.Buff;
 using BOCCHI.Modules.Carrots;
 using BOCCHI.Modules.MobFarmer;
@@ -71,6 +72,59 @@ public class AutomatorModule : Module
     public readonly Panel panel = new();
 
     public readonly PotCycleTracker potCycles = new();
+    internal readonly PotIslands Islands = new();
+    internal readonly PotJournal Journal = new();
+    internal bool SmartPots => Config.PotRotation && Config.ShouldAutoRotateInstance &&
+        Config.ShouldFarmPotChests && (RunMode == AutomatorRunMode.PotsAndTreasure ||
+        (RunMode == AutomatorRunMode.Full && Config.ShouldPreferPotFates));
+
+    private DateTimeOffset acceptIslandAfter;
+    private bool journalLoaded;
+    private void LoadJournal()
+    {
+        if (journalLoaded) return;
+        Journal.Load(System.IO.Path.Combine(Svc.PluginInterface.ConfigDirectory.FullName, "pot-days.json"));
+        journalLoaded = true;
+    }
+
+    internal void CountPot(DateTimeOffset now, bool opened, string reason)
+    {
+        if (!Config.PotStatistics) return;
+        LoadJournal();
+        Journal.Finish(now, opened, reason);
+    }
+
+    private void UpdatePotIsland()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var zone = Svc.ClientState.TerritoryType;
+        var inside = BOCCHI.Data.ZoneData.IsOccultCrescentTerritory(zone);
+        if (Config.PotStatistics)
+        {
+            LoadJournal();
+            Journal.Tick(now, inside && runState.CanRunWork && Config.ShouldFarmPotChests &&
+                RunMode != AutomatorRunMode.Completionist && !IsIndependentNavigationRunning);
+        }
+        else if (journalLoaded) Journal.Tick(now, false);
+        if (!(Config.PotRotation || Config.PotStatistics) || !Config.FarmPotChests)
+        {
+            if (Islands.Current.Valid || Islands.Travelling)
+            {
+                Islands.Cancel();
+                Islands.Unbind(potCycles);
+            }
+            return;
+        }
+        if (!inside || now < acceptIslandAfter || Svc.Objects.LocalPlayer == null ||
+            Svc.Condition[ConditionFlag.BetweenAreas] || Svc.Condition[ConditionFlag.BetweenAreas51]) return;
+        var server = BOCCHI.Modules.CeCrowdsource.CeZoneServerId.Current;
+        if (!Islands.Bind(potCycles, new(zone, server), now, Config.PotRotation)) return;
+        if (Islands.Arrived(now, Config) is bool same)
+        {
+            if (Config.PotStatistics) Journal.Rotation(now, same);
+            Svc.Log.Info($"[Pots] Entered {zone}/{server}, same island: {same}.");
+        }
+    }
 
     public readonly PotHintTracker potHints = new();
 
@@ -171,6 +225,7 @@ public class AutomatorModule : Module
 
     public override void Dispose()
     {
+        Journal.Flush();
         directRsr.Dispose();
         potHints.Dispose();
         Svc.AddonLifecycle.UnregisterListener(
@@ -191,7 +246,10 @@ public class AutomatorModule : Module
         if (tick >= nextPotCycleUpdateAt)
         {
             nextPotCycleUpdateAt = tick + 500;
+            UpdatePotIsland();
             PotContext.UpdateCycles(this);
+            if (Islands.Current.Valid)
+                Islands.Observe(potCycles.Get(Islands.Current.Territory), DateTimeOffset.UtcNow);
             UpdateForkedTowerEntry();
         }
 
@@ -276,6 +334,8 @@ public class AutomatorModule : Module
 
     public override void OnTerritoryChanged(uint id)
     {
+        Islands.Unbind(potCycles);
+        acceptIslandAfter = DateTimeOffset.UtcNow.AddSeconds(3);
         directRsr.Update(false, Environment.TickCount64);
         ResetDeathReturn();
         var preservingReturn = GetModule<TeleporterModule>().ShouldPreserveReturn(id);
@@ -480,6 +540,7 @@ public class AutomatorModule : Module
     {
         directRsr.Update(false, Environment.TickCount64);
         AggroAvoidanceNavigation.Stop();
+        Islands.Cancel();
         TryStopStep(instanceRotation.Reset, "reset instance rotation");
         TryStopStep(() => automator.ManagedHunt.Stop(this), "stop the managed treasure hunt");
         TryStopStep(automator.Refresh, "refresh the automator");
@@ -666,6 +727,7 @@ public class AutomatorModule : Module
     {
         Svc.Log.Info($"{owner} is taking navigation ownership; cancelling automatic activity and return work.");
         automator.SuspendForIndependentNavigation(owner);
+        Islands.Cancel();
         TryStopStep(instanceRotation.Reset, "reset instance rotation for independent navigation");
         TryStopStep(() => { AggroAvoidanceNavigation.Stop(); }, "stop automatic pathfinding for independent navigation");
         TryStopStep(PromeRotationController.Stop, "stop automatic combat for independent navigation");

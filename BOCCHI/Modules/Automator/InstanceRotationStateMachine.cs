@@ -26,6 +26,7 @@ public enum InstanceRotationReason
     None,
     StayTimeElapsed,
     PopulationLow,
+    PotReady,
 }
 
 public readonly record struct InstanceRotationInput(
@@ -34,7 +35,8 @@ public readonly record struct InstanceRotationInput(
     bool CanStart,
     TimeSpan StayDuration,
     bool PopulationLow,
-    TimeSpan? InstanceTimeRemaining = null);
+    TimeSpan? InstanceTimeRemaining = null,
+    uint PotTarget = 0);
 
 /// <summary>
 /// Pure command-once state machine for unattended Occult Crescent instance rotation.
@@ -52,6 +54,7 @@ public sealed class InstanceRotationStateMachine
     public InstanceRotationReason Reason { get; private set; } = InstanceRotationReason.None;
 
     public uint OriginalTerritoryId { get; private set; }
+    internal uint PotTarget { get; private set; }
 
     public DateTimeOffset? IslandEnteredAt { get; private set; }
 
@@ -76,6 +79,7 @@ public sealed class InstanceRotationStateMachine
         }
 
         State = InstanceRotationState.WaitingForEntry;
+        PotTarget = 0;
         Reason = InstanceRotationReason.None;
         OriginalTerritoryId = targetTerritoryId;
         IslandEnteredAt = null;
@@ -123,12 +127,14 @@ public sealed class InstanceRotationStateMachine
 
                 var stayTimeElapsed = input.InstanceTimeRemaining is { } remaining
                                       && InstanceDutyTimerPolicy.HasStayDurationElapsed(remaining, input.StayDuration);
-                if (!input.CanStart || (!stayTimeElapsed && !input.PopulationLow))
+                var pot = ZoneData.IsOccultCrescentTerritory(input.PotTarget);
+                if (!input.CanStart || (!stayTimeElapsed && !input.PopulationLow && !pot))
                 {
                     return InstanceRotationAction.None;
                 }
 
-                Reason = input.PopulationLow
+                PotTarget = pot ? input.PotTarget : 0;
+                Reason = pot ? InstanceRotationReason.PotReady : input.PopulationLow
                     ? InstanceRotationReason.PopulationLow
                     : InstanceRotationReason.StayTimeElapsed;
                 State = InstanceRotationState.WaitingForExit;
@@ -178,6 +184,7 @@ public sealed class InstanceRotationStateMachine
 
                 State = InstanceRotationState.WaitingForEntry;
                 Deadline = now + EntryTimeout;
+                if (Reason == InstanceRotationReason.PotReady) OriginalTerritoryId = PotTarget;
                 return OriginalTerritoryId switch
                 {
                     ZoneData.SOUTHHORN => InstanceRotationAction.EnterSouthHorn,
@@ -221,6 +228,7 @@ public sealed class InstanceRotationStateMachine
     public void Reset()
     {
         State = InstanceRotationState.Idle;
+        PotTarget = 0;
         Reason = InstanceRotationReason.None;
         OriginalTerritoryId = 0;
         IslandEnteredAt = null;
@@ -231,6 +239,7 @@ public sealed class InstanceRotationStateMachine
     private void BeginMonitoring(uint territoryId, DateTimeOffset now)
     {
         State = InstanceRotationState.Monitoring;
+        PotTarget = 0;
         Reason = InstanceRotationReason.None;
         OriginalTerritoryId = territoryId;
         IslandEnteredAt = now;

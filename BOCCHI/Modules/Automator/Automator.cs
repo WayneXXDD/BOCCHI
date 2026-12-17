@@ -995,6 +995,10 @@ public class Automator
         }
 
         var reason = PotFarm.FinishReason ?? "finished";
+        var now = DateTimeOffset.UtcNow;
+        module.CountPot(now, PotFarm.HasOpenedChest, reason);
+        if (PotFarm.HasOpenedChest && module.SmartPots)
+            module.Islands.Opened(now);
         PotFarm = null;
         potFarmBlockedUntilBuffEnds = PotChestFarm.HasCacheMe();
         if (module.PluginConfig.TeleporterConfig.ReturnAfterFate)

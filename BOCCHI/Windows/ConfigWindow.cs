@@ -333,6 +333,61 @@ public class ConfigWindow(Plugin primaryPlugin, Config config) : OcelotConfigWin
         ImGui.EndTabBar();
     }
 
+    private void DrawPotOptions(AutomatorModule module, AutomatorConfig cfg, bool disabled)
+    {
+        DrawBoolean(module, cfg, nameof(cfg.PotRotation), disabled);
+        if (cfg.PotRotation)
+        {
+            ImGui.Indent();
+            if (!module.SmartPots)
+                ImGui.TextWrapped(module.T("config.pot_rotation.tooltip"));
+            DrawInt(module, cfg, nameof(cfg.PotWait), 5, 25, disabled);
+            DrawInt(module, cfg, nameof(cfg.PotRetries), 1, 5, disabled);
+            DrawInt(module, cfg, nameof(cfg.PotCooldown), 1, 30, disabled);
+            DrawBoolean(module, cfg, nameof(cfg.PotAlternate), disabled);
+            var remaining = module.Islands.Cooldown - DateTimeOffset.UtcNow;
+            if (remaining > TimeSpan.Zero)
+                ImGui.TextUnformatted($"Cooldown: {Math.Ceiling(remaining.TotalSeconds)} s");
+            ImGui.Unindent();
+        }
+        DrawBoolean(module, cfg, nameof(cfg.PotRecoveryBoost), disabled);
+        DrawBoolean(module, cfg, nameof(cfg.PotStatistics), disabled);
+        if (!cfg.PotStatistics) return;
+        ImGui.Indent();
+        var journal = module.Journal;
+        var today = journal.Today;
+        var id = module.Islands.Current;
+        var cycle = module.potCycles.Get(id.Territory);
+        var next = cycle.HasPredictedNextPot ? cycle.PredictedNextSpawnAt.LocalDateTime.ToString("HH:mm:ss") : "--";
+        var until = cycle.PredictedNextSpawnAt - DateTimeOffset.UtcNow;
+        if (cycle.HasPredictedNextPot && until > TimeSpan.Zero)
+            next += $" ({(int)until.TotalMinutes:D2}:{until.Seconds:D2})";
+        var finished = today.Opened + today.Failed;
+        var percent = finished > 0 ? $"{100d * today.Opened / finished:F1}%" : "--";
+        ImGui.TextUnformatted($"Island: {(id.Valid ? $"{id.Territory} / {id.Server}" : "--")}    ETA: {next}");
+        ImGui.TextUnformatted($"{module.T("config.pot_today.label")}  {today.Opened} / {today.Failed}  ({percent})");
+        if (journal.Yesterday is { } yesterday)
+            ImGui.TextUnformatted($"{module.T("config.pot_yesterday.label")}  {yesterday.Opened} / {yesterday.Failed}");
+        ImGui.TextUnformatted($"{module.T("config.pot_moves.label")}  {today.Same + today.Different} / {today.Same} / {today.Different}");
+        if (today.Failed > 0) ImGui.TextWrapped(today.LastFailure);
+        var goal = cfg.PotGoal;
+        ImGui.SetNextItemWidth(LuminTheme.S(160));
+        if (ImGui.InputInt(ConfigLabel(module, nameof(cfg.PotGoal)), ref goal))
+        {
+            cfg.PotGoal = Math.Clamp(goal, 0, 100000);
+            primaryPlugin.Config.Save();
+        }
+        DrawInt(module, cfg, nameof(cfg.PotHours), 1, 24, disabled);
+        var left = Math.Max(0, cfg.PotGoal - journal.Total);
+        var days = journal.Rate > 0 ? Math.Ceiling(left / journal.Rate / Math.Clamp(cfg.PotHours, 1, 24)) : double.PositiveInfinity;
+        var eta = left == 0 ? DateTime.Today.ToString("yyyy-MM-dd") :
+            days < 36500 ? DateTime.Today.AddDays(days).ToString("yyyy-MM-dd") : "--";
+        var rate = journal.Rate > 0 ? journal.Rate.ToString("F2") : "--";
+        ImGui.TextWrapped($"{module.T("config.pot_left.label")} {left}   {rate}/h   ETA: {eta}");
+        if (journal.Unavailable) ImGui.TextWrapped(module.T("config.pot_error.label"));
+        ImGui.Unindent();
+    }
+
     private void DrawAutomatorCommon(AutomatorModule module)
     {
         var cfg = module.Config;
@@ -391,6 +446,7 @@ public class ConfigWindow(Plugin primaryPlugin, Config config) : OcelotConfigWin
         if (cfg.FarmPotChests)
         {
             ImGui.Indent();
+            DrawPotOptions(module, cfg, potsDisabled);
             DrawBoolean(module, cfg, nameof(cfg.PotDefense), potsDisabled);
             if (cfg.PotDefense)
             {

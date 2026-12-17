@@ -315,6 +315,8 @@ public sealed class PotChestFarm
         hints.Disarm();
         StopMoving(vnav);
         ReleaseSelfDefense();
+        if (module.Config.PotStatistics)
+            Svc.Log.Debug($"[Pots] Hunt summary: zone={TerritoryId}, island={module.Islands.Current.Server}, opened={hasOpenedChest}, duration={(DateTimeOffset.UtcNow - startedAt).TotalSeconds:F0}s, hints={hintsApplied}.");
         Svc.Log.Info($"[Pots] Coffer farm for pot FATE {FateId} finished: {reason}.");
     }
 
@@ -725,6 +727,15 @@ public sealed class PotChestFarm
             Svc.Log.Info("[Pots] Immediate hint without a nearby pad; checking the local mesh.");
         else if (compass.Recovered)
             Svc.Log.Debug("[Pots] Re-evaluated unsearched pads using compass history.");
+
+        if (module.Config.PotRecoveryBoost && elixirHintOrigin.HasValue && !compass.LocalProbe &&
+            search.Loop(from, survivors.Count) && candidates.TryPeek(out var repeated) &&
+            PotTreasureFilter.Distance2D(from, repeated) <= PotApproach.Reach + 1f)
+        {
+            SkipCandidate(vnav, "alternating probes without progress");
+            ResumeSearchOrBlind(vnav);
+            return true;
+        }
 
         if (search.Observe(from, evt.Direction, evt.Distance, survivors.Count)
             && candidates.TryPeek(out var pad) && PotTreasureFilter.Distance2D(from, pad) <= PotApproach.Reach + 1f)
