@@ -139,6 +139,8 @@ public sealed class PotChestFarm
     private bool hasOpenedChest;
 
     private bool defending;
+    private bool smart;
+    private readonly PotSteering steering = new();
     private readonly PotDefense defense = new();
     internal bool IsDefending => defending && !Svc.Condition[ConditionFlag.Mounted];
     private readonly PotDefenseMount defenseMount = new();
@@ -221,7 +223,26 @@ public sealed class PotChestFarm
         var player = Svc.Objects.LocalPlayer;
         if (player == null || player.IsDead || Svc.Condition[ConditionFlag.BetweenAreas])
         {
+            if (smart)
+            {
+                StopMoving(vnav, blocked: true);
+                steering.Reset();
+                route.Reset();
+                smart = false;
+            }
             return;
+        }
+
+        var enabled = module.Config.FarmPotChests && module.Config.PotSmartAvoidance && AggroAvoidanceNavigation.SmartAvailable;
+        if (enabled != smart)
+        {
+            if (lastPathDestination.HasValue) StopMoving(vnav, blocked: true);
+            steering.Reset();
+            route.Reset();
+            detours = new PotDetourBudget();
+            passage = new PotPassage();
+            passing = false;
+            smart = enabled;
         }
 
         if (UpdateSelfDefense(vnav))
@@ -311,6 +332,7 @@ public sealed class PotChestFarm
 
         IsFinished = true;
         FinishReason = reason;
+        steering.Reset();
         ninjaHide.Finish();
         hints.Disarm();
         StopMoving(vnav);
@@ -352,6 +374,7 @@ public sealed class PotChestFarm
         if (!defending)
         {
             defending = true;
+            steering.Reset();
             StopMoving(vnav, blocked: true);
             module.SetAiProviderEnabled(true);
             Svc.Log.Info("[Pots] Attacked during the coffer farm; starting defense.");
@@ -1345,7 +1368,7 @@ public sealed class PotChestFarm
     private void MoveTo(VNavmesh vnav, Vector3 destination, DateTimeOffset now, bool mount = true)
     {
         var player = Svc.Objects.LocalPlayer!;
-        if (detours.Waiting(destination, now))
+        if (smart ? steering.Waiting(Environment.TickCount64) : detours.Waiting(destination, now))
             return;
         var target = PathablePosition(destination, player.Position.Y);
         var distance = PotTreasureFilter.Distance2D(player.Position, target);
@@ -1397,7 +1420,7 @@ public sealed class PotChestFarm
         lastPathIssuedAt = now;
 
         // Coffers can sit just off the navmesh; walk the last stretch straight.
-        if (!passing && !detours.Retrying && !route.WalkedIn && PotApproach.CanWalkIn(distance, target.Y - player.Position.Y, !moving, sameDestination))
+        if ((!smart || steering.Attempts == 0) && !passing && !detours.Retrying && !route.WalkedIn && PotApproach.CanWalkIn(distance, target.Y - player.Position.Y, !moving, sameDestination))
         {
             route.WalkedIn = true;
             vnav.FollowPath([player.Position, target], false);
@@ -1411,8 +1434,16 @@ public sealed class PotChestFarm
             AggroAvoidanceNavigation.PathfindAndMoveToUnmodified(vnav, snapped, false);
             return;
         }
+        if (smart && steering.Attempts > 0)
+        {
+            var offset = PotSteering.Approach(player.Position, target, steering.Attempts);
+            if (ProjectProbe(vnav, offset) is { } alternate &&
+                PotTreasureFilter.Distance2D(alternate, target) < PotApproach.Reach &&
+                Math.Abs(alternate.Y - target.Y) <= 2f)
+                snapped = alternate;
+        }
         meshGoal = snapped;
-        AggroAvoidanceNavigation.PathfindPot(vnav, snapped);
+        AggroAvoidanceNavigation.PathfindPot(vnav, snapped, smart ? steering : null);
     }
 
     private static Vector3 PathablePosition(Vector3 position, float playerY)
@@ -1472,8 +1503,29 @@ public sealed class PotChestFarm
         }
     }
 
+    private bool RetrySmart(bool threat)
+    {
+        float seconds = 0;
+        if (Svc.Objects.LocalPlayer is { } player)
+            foreach (var status in player.StatusList)
+                if (status.StatusId == CacheMeStatusId)
+                {
+                    seconds = status.RemainingTime;
+                    break;
+                }
+        var retry = steering.Retry(Environment.TickCount64, seconds, threat);
+        Svc.Log.Debug($"[Pots] Avoidance retry={retry}, attempt={steering.Attempts}, threat={threat}, buff={seconds:F1}s.");
+        return retry;
+    }
+
     private bool ExhaustedPaths(VNavmesh vnav, Vector3 target, float distance, DateTimeOffset now)
     {
+        if (smart)
+        {
+            var tick = Environment.TickCount64;
+            steering.Begin(PathablePosition(target, Svc.Objects.LocalPlayer?.Position.Y ?? target.Y), distance, tick);
+            if (steering.Waiting(tick)) return false;
+        }
         var activePass = passage.Active(target, now);
         if (passing && !activePass)
         {
@@ -1488,6 +1540,7 @@ public sealed class PotChestFarm
             var circling = AggroAvoidanceNavigation.PotCircling(goal);
             StopMoving(vnav, blocked: true);
             route.Reset();
+            if (smart) return !RetrySmart(true);
             if (circling || detours.Exhausted(target, now, distance))
             {
                 if (!passage.Begin(target, now))
@@ -1501,10 +1554,16 @@ public sealed class PotChestFarm
             return false;
         }
         var paused = Automator.IsChainActive || ninjaHide.IsHolding || Player.IsCasting;
+        if (smart && steering.TakeProgress()) paused = true;
         var decision = route.Observe(target, distance, now, paused, Player.IsMoving);
         if (decision == PotPathDecision.Continue)
             return false;
-        StopMoving(vnav);
+        StopMoving(vnav, blocked: smart);
+        if (smart)
+        {
+            route.Reset();
+            return !RetrySmart(false);
+        }
         if (decision == PotPathDecision.Exhausted)
             return true;
         Svc.Log.Debug($"[Pots] Replanning from current position, retry {route.Retries}.");

@@ -350,6 +350,7 @@ public class ConfigWindow(Plugin primaryPlugin, Config config) : OcelotConfigWin
                 ImGui.TextUnformatted($"Cooldown: {Math.Ceiling(remaining.TotalSeconds)} s");
             ImGui.Unindent();
         }
+        DrawBoolean(module, cfg, nameof(cfg.PotSmartAvoidance), disabled);
         DrawBoolean(module, cfg, nameof(cfg.PotRecoveryBoost), disabled);
         DrawBoolean(module, cfg, nameof(cfg.PotStatistics), disabled);
         if (!cfg.PotStatistics) return;

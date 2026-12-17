@@ -35,6 +35,105 @@ static void Assert(bool condition, string message)
     }
 }
 
+static void RunPotSteeringTests()
+{
+    var cfg = Newtonsoft.Json.JsonConvert.DeserializeObject<AutomatorConfig>("{}") ?? throw new InvalidOperationException();
+    Assert(cfg.PotSmartAvoidance, "Upgrade default");
+    cfg.PotSmartAvoidance = false;
+    Assert(Newtonsoft.Json.JsonConvert.DeserializeObject<AutomatorConfig>(Newtonsoft.Json.JsonConvert.SerializeObject(cfg))?.PotSmartAvoidance == false, "Explicit opt out");
+    var s = new PotSteering();
+    var start = new Vector3(-10, 0, 0);
+    var end = -start;
+    var zone = new AggroDangerZone(14857, Vector3.Zero, 5f);
+    Vector3[] line = [start, end];
+    Vector3[] split = [start, Vector3.Zero, end];
+    Assert(PotSteering.Equivalent(line, split) && !PotSteering.Equivalent(line, [end, start]) &&
+        !PotSteering.Equivalent(line, [start, Vector3.UnitZ, end]) &&
+        !PotSteering.Equivalent(line, [start, end, start, end]), "Re-sampling must preserve order and geometry");
+    foreach (var kind in new[] { "circle", "alternating", "hairpin", "straight", "idle", "gap" })
+    {
+        s.Reset();
+        s.Begin(end, 20, 0);
+        var detected = false;
+        for (var i = 0; i <= 16; i++)
+        {
+            var angle = i * MathF.PI / 4;
+            var point = kind switch
+            {
+                "idle" => start,
+                "straight" => start + i * 0.4f * Vector3.UnitX,
+                "alternating" => start + (i % 2) * 4 * Vector3.UnitZ,
+                _ => start + 3 * new Vector3(MathF.Cos(angle), 0, MathF.Sin(angle))
+            };
+            if (kind == "hairpin") s.Path([point, point + (50 - 2 * i) * Vector3.UnitZ]);
+            detected |= s.Circling(point, i * (kind == "gap" ? 2500 : 500));
+        }
+        Assert(detected == (kind is "circle" or "alternating"), kind);
+    }
+    s.Reset();
+    s.Begin(end, 20, 0);
+    for (int i = 0; i < 1000; i++) s.Circling(start, i * 500L);
+    s.Path([start, end]);
+    s.Path([start + 3 * Vector3.UnitX, end]);
+    Assert(s.TakeProgress() && !s.TakeProgress(), "Consume progress exactly once");
+    for (int i = 0; i < 100; i++)
+    {
+        s.Path([start, end]);
+        s.Path([start + 3 * Vector3.UnitX, end]);
+        Assert(!s.TakeProgress(), "Repeated backtracking cannot keep a stalled route alive");
+    }
+    var bytes = GC.GetAllocatedBytesForCurrentThread();
+    for (int i = 1000; i < 11000; i++) s.Circling(start, i * 500L);
+    var allocated = GC.GetAllocatedBytesForCurrentThread() - bytes;
+    Assert(allocated == 0, "Pot loop samples allocated");
+    s.Reset();
+    s.Begin(end, 20, 0);
+    var choice = s.Choice(1);
+    Assert(AggroAvoidancePlanner.TryAvoid(line, [zone], 6f, x => x, out var legacy) &&
+        AggroAvoidancePlanner.TryAvoid(line, [zone], 6f, x => x, out var fresh, choice) &&
+        fresh.SequenceEqual(legacy) && choice.Selected != 0, "First detour matches original planner");
+    s.Applied(choice, 100);
+    var side = choice.Selected;
+    foreach (int direction in new[] { -1, 1 })
+    {
+        var prefer = new PotChoice(zone, direction, 0);
+        Assert(AggroAvoidancePlanner.TryAvoid(line, [zone], 6, x => x, out var best, prefer) &&
+            prefer.Selected == direction && AggroAvoidancePlanner.IsPathClear(best, [zone], 6), "Side stability");
+        var sign = Math.Sign(best.MaxBy(x => Math.Abs(x.Z)).Z);
+        var other = new PotChoice(zone, direction, 0);
+        Assert(AggroAvoidancePlanner.TryAvoid(line, [zone], 6, x => Math.Sign(x.Z) == sign ? null : x, out var backup, other) &&
+            other.Selected == -direction && AggroAvoidancePlanner.IsPathClear(backup, [zone], 6), "Unsafe preferred side must yield");
+    }
+    Assert(s.Choice(200).Cost(zone, -side, 10) == 15 && s.Choice(6200).Cost(zone, -side, 10) == 10, "Side commitment expires");
+    Assert(s.Retry(6500, 180, true) && s.Waiting(7999) && !s.Waiting(8000), "Bounded wait");
+    var flip = s.Choice(8000);
+    Assert(AggroAvoidancePlanner.TryAvoid(line, [zone], 6, x => x, out var alternate, flip) &&
+        flip.Selected == -side && AggroAvoidancePlanner.IsPathClear(alternate, [zone], 6), "Safe opposite arc");
+    s.Applied(flip, 8100);
+    Assert(s.Retry(9000, 180, true) && float.IsInfinity(s.Choice(11000).Cost(zone, -side, 10)) &&
+        float.IsFinite(s.Choice(29001).Cost(zone, -side, 10)), "Temporary failed side exclusion");
+    Assert(!AggroAvoidancePlanner.TryAvoid(line, [zone], 6, _ => null, out _, s.Choice(30000)), "Unprojectable route");
+    s.Remember(line, [zone], 30000);
+    Assert(s.Unchanged(split, [zone], 31000) && !s.Unchanged(split, [new AggroDangerZone(14857, Vector3.UnitZ, 5)], 32000) &&
+        s.RecentlyMoving(32000) && !s.Unchanged(line, [zone], 32001), "Patrol invalidates failed route");
+    s.Remember(line, [zone], 33000);
+    Assert(!s.Unchanged(line, [zone], 53000), "Cache expires");
+    s.Begin(end + 4 * Vector3.UnitX, 24, 54000);
+    Assert(s.Attempts == 0 && !s.Waiting(54000), "Changed goal");
+    foreach (var (time, limit) in new[] { (200,4), (180,3), (90,2), (30,1), (0,4) })
+    {
+        s.Reset();
+        for (int i = 0; i < limit; i++) Assert(s.Retry(i * 3000, time, false) && !s.Waiting(i * 3000 + 250), "Terrain delay");
+        Assert(!s.Retry(15000, time, true), "Retry cap");
+    }
+    s.Reset();
+    Assert(!s.Waiting(0) && s.Attempts == 0 && !s.RecentlyMoving(0), "Defense/death reset");
+    var left = PotSteering.Approach(start, end, 1);
+    var right = PotSteering.Approach(start, end, 2);
+    Assert(left.Z * right.Z < 0 && Vector3.Distance(left, end) < PotApproach.Reach && Vector3.Distance(right, end) < PotApproach.Reach, "Reachable offset");
+    Console.WriteLine($"Pot steering: loops, hairpin, stalls, planner parity, cooldowns, cache, timers, resets passed. 10000 samples: {allocated} B.");
+}
+
 static void RunPotIslandTests()
 {
     var cfg = Newtonsoft.Json.JsonConvert.DeserializeObject<AutomatorConfig>("{}") ?? throw new InvalidOperationException();
@@ -2395,6 +2494,7 @@ Assert(typeof(CriticalEncounterSnapshot).GetProperties().All(property =>
             "FFXIVClientStructs.FFXIV.Client.Game.UI.MapMarkerData"),
     "Critical Encounter snapshots must copy native strings and map markers into managed values.");
 {
+    RunPotSteeringTests();
     RunPotIslandTests();
     var c = Newtonsoft.Json.JsonConvert.DeserializeObject<AutomatorConfig>(
         """{"DirectRsrControl":true,"FarmPotChests":true}""") ?? throw new InvalidOperationException();

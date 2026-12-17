@@ -210,6 +210,7 @@
         "pot_retries": {"label": "Maximum switches per hunt", "tooltip": "Includes the first attempt. Back off on repeats."},
         "pot_cooldown": {"label": "Cooldown (min)", "tooltip": "Pause smart switching after reaching the limit."},
         "pot_alternate": {"label": "Allow both horns", "tooltip": "Allow South on attempt 3. Return north after a South coffer if eligible."},
+        "pot_smart_avoidance": {"label": "Smart pot avoidance", "tooltip": "North Horn pot treasure only. Requires automatic avoidance and dynamic replanning."},
         "pot_recovery_boost": {"label": "Recover from repeated probes", "tooltip": "Try a different pad if alternating without progress."},
         "pot_statistics": {"label": "Magic pot statistics", "tooltip": "One success per hunt. Local storage only."},
         "pot_goal": {"label": "Starting goal", "tooltip": ""},

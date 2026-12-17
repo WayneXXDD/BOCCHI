@@ -1020,4 +1020,5 @@ public class AutomatorConfig : ModuleConfig
     [Checkbox] public bool PotStatistics { get; set; } = true;
     [IntRange(0, 100000)] public int PotGoal { get; set; } = 1950;
     [IntRange(1, 24)] public int PotHours { get; set; } = 15;
+    [Checkbox] public bool PotSmartAvoidance { get; set; } = true;
 }

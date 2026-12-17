@@ -15,6 +15,7 @@
         "pot_retries": {"label": "每輪最多切島次數", "tooltip": "包含首次切島. 回到原島時延長等待."},
         "pot_cooldown": {"label": "切島冷卻 (分鐘)", "tooltip": "達到上限後暫停智慧切島."},
         "pot_alternate": {"label": "允許南北島交替", "tooltip": "北島重試兩次後可改進南島, 上限需至少 3 次. 南島開箱後可回北島."},
+        "pot_smart_avoidance": {"label": "智慧避怪防卡", "tooltip": "僅限北島魔法罐尋寶. 需開啟自動避怪和動態重新規劃. 遇到阻擋會等待或改道."},
         "pot_recovery_boost": {"label": "尋寶來回卡住時換點", "tooltip": "兩點往返且候選數未減少時改查其他位置."},
         "pot_statistics": {"label": "魔法罐統計", "tooltip": "按尋寶輪次計算, 每輪最多算一次成功. 僅在本機保存."},
         "pot_goal": {"label": "起始剩餘目標", "tooltip": ""},

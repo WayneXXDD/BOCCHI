@@ -29,7 +29,10 @@ public static class AggroAvoidanceNavigation
         Task<PlannedRoute> Task,
         bool Dynamic,
         bool PreserveTopology,
-        List<Vector3> FallbackPath);
+        List<Vector3> FallbackPath,
+        PotSteering? Steering,
+        PotChoice? Choice,
+        IReadOnlyList<AggroDangerZone> Zones);
 
     private sealed record ActiveRoute(
         VNavmesh Vnav,
@@ -78,11 +81,13 @@ public static class AggroAvoidanceNavigation
         return vnav.PathfindAndMoveTo(destination, fly);
     }
 
-    internal static void PathfindPot(VNavmesh vnav, Vector3 destination)
+    internal static bool SmartAvailable => configProvider?.Invoke() is { DynamicReplanning: true } config && ShouldAvoid(config);
+
+    internal static void PathfindPot(VNavmesh vnav, Vector3 destination, PotSteering? steering = null)
     {
         if (PathfindAndMoveTo(vnav, destination, false) && active is { Travel: null } leg
             && IsSameDestination(leg.Destination, destination))
-            active = leg with { Travel = new PotTravel(leg.LastProgressPosition, destination, leg.SubmittedAt) };
+            active = leg with { Travel = new PotTravel(leg.LastProgressPosition, destination, leg.SubmittedAt) { Steering = steering } };
     }
 
     internal static bool PotCircling(Vector3 goal)
@@ -229,7 +234,8 @@ public static class AggroAvoidanceNavigation
     /// <summary>Called once per framework update by AggroRangeModule.</summary>
     public static void Update()
     {
-        StuckJumpRecovery.Update(lastVnav, active != null);
+        // Pot recovery has its own bounded mesh retries. Do not queue a jump burst during a detour.
+        StuckJumpRecovery.Update(active?.Travel?.Steering == null ? lastVnav : null, active != null);
 
         var config = configProvider?.Invoke();
         if (!ShouldAvoid(config))
@@ -274,7 +280,8 @@ public static class AggroAvoidanceNavigation
         }
 
         var cooldownMs = (long)(Math.Max(0.5f, config.ReplanCooldownSeconds) * 1000f);
-        if (now - lastReplanAt < cooldownMs
+        var steering = current.Travel?.Steering;
+        if ((steering != null ? now < steering.NextScan : now - lastReplanAt < cooldownMs)
             || now < retrySuppressedUntil
             || IsAvoidanceSuppressed(current.Destination, now)
             || Svc.Objects.LocalPlayer is not { } player)
@@ -282,6 +289,7 @@ public static class AggroAvoidanceNavigation
             return;
         }
 
+        if (steering != null) steering.NextScan = now + 250L;
         List<Vector3> remaining;
         try
         {
@@ -300,11 +308,19 @@ public static class AggroAvoidanceNavigation
 
         var path = new List<Vector3>(remaining.Count + 1) { player.Position };
         path.AddRange(remaining);
+        steering?.Path(path);
         IReadOnlyList<AggroDangerZone> zones = AggroAvoidancePlanner.GetRelevantZones(
             AggroDangerZoneProvider.Capture(config),
             current.Destination);
+        var repeated = steering?.Unchanged(path, zones, now) == true;
         if (zones.Count == 0 || AggroAvoidancePlanner.IsPathClear(path, zones, config.VerticalTolerance))
         {
+            return;
+        }
+
+        if (repeated)
+        {
+            SuppressAvoidance(current.Destination, BlockedCorridorSuppressionMs);
             return;
         }
 
@@ -343,6 +359,8 @@ public static class AggroAvoidanceNavigation
     {
         CancelPending();
         var cancellation = new CancellationTokenSource();
+        var steering = active?.Travel?.Steering;
+        var choice = steering?.Choice(Environment.TickCount64);
         var verticalTolerance = config.VerticalTolerance;
         var task = Task.Run(() =>
         {
@@ -354,7 +372,7 @@ public static class AggroAvoidanceNavigation
                         zones,
                         verticalTolerance,
                         point => Project(vnav, point),
-                        out var avoided))
+                        out var avoided, choice))
                 {
                     return new PlannedRoute(
                         [],
@@ -385,9 +403,10 @@ public static class AggroAvoidanceNavigation
             task,
             true,
             true,
-            remainingPath.ToList());
+            remainingPath.ToList(), steering, choice, zones);
         active?.Travel?.Replanned();
-        lastReplanAt = Environment.TickCount64;
+        if (steering == null) lastReplanAt = Environment.TickCount64;
+        else steering.NextScan = Environment.TickCount64 + (long)(Math.Max(0.5f, config.ReplanCooldownSeconds) * 1000f);
     }
 
     private static void PumpCompletedPlan()
@@ -406,9 +425,11 @@ public static class AggroAvoidanceNavigation
             }
 
             var result = completed.Task.GetAwaiter().GetResult();
+            if (completed.Steering != null && active?.Travel?.Steering != completed.Steering) return;
             if (result.Path.Count < 2)
             {
                 retrySuppressedUntil = Environment.TickCount64 + FailedDetourRetryBackoffMs;
+                completed.Steering?.Remember(completed.FallbackPath, completed.Zones, Environment.TickCount64);
                 SuppressAvoidance(completed.Destination, BlockedCorridorSuppressionMs);
                 Svc.Log.Warning(
                     $"Dynamic aggro avoidance could not modify the preserved route " +
@@ -443,13 +464,16 @@ public static class AggroAvoidanceNavigation
                 return;
             }
             var travel = active?.Travel;
-            if (travel != null && PotTravel.Equivalent(completed.Vnav.GetWaypoints(), route))
+            if (travel != null && (completed.Steering == null
+                ? PotTravel.Equivalent(completed.Vnav.GetWaypoints(), route)
+                : PotSteering.Equivalent(completed.Vnav.GetWaypoints(), route)))
             {
                 retrySuppressedUntil = Environment.TickCount64 + 2500;
                 return;
             }
 
             completed.Vnav.FollowPath(route, completed.Fly);
+            if (completed.Choice != null) completed.Steering?.Applied(completed.Choice, Environment.TickCount64);
             var now = Environment.TickCount64;
             active = new ActiveRoute(
                 completed.Vnav,
@@ -561,7 +585,7 @@ public static class AggroAvoidanceNavigation
     private static bool CheckPotProgress(ActiveRoute leg, PotTravel travel, Vector3 position, long now)
     {
         if (travel.Blocked) return true;
-        if (!travel.Circling(position, now)) return false;
+        if (!(travel.Steering?.Circling(position, now) ?? travel.Circling(position, now))) return false;
         CancelPending();
         travel.Blocked = true;
         SuppressAvoidance(leg.Destination, BlockedCorridorSuppressionMs);

@@ -1,4 +1,5 @@
 using BOCCHI.Modules.AggroRange;
+using BOCCHI.Modules.Automator.Pots;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,6 +25,15 @@ public static class AggroAvoidancePlanner
         float verticalTolerance,
         Func<Vector3, Vector3?> projector,
         out List<Vector3> safePath)
+        => TryAvoid(sourcePath, zones, verticalTolerance, projector, out safePath, null);
+
+    internal static bool TryAvoid(
+        IReadOnlyList<Vector3> sourcePath,
+        IReadOnlyList<AggroDangerZone> zones,
+        float verticalTolerance,
+        Func<Vector3, Vector3?> projector,
+        out List<Vector3> safePath,
+        PotChoice? choice)
     {
         ArgumentNullException.ThrowIfNull(sourcePath);
         ArgumentNullException.ThrowIfNull(zones);
@@ -65,7 +75,7 @@ public static class AggroAvoidancePlanner
                     relevantZones,
                     verticalTolerance,
                     projector,
-                    out var detour))
+                    out var detour, detourCount == 0 ? choice : null))
             {
                 return false;
             }
@@ -162,7 +172,7 @@ public static class AggroAvoidancePlanner
         IReadOnlyList<AggroDangerZone> allZones,
         float verticalTolerance,
         Func<Vector3, Vector3?> projector,
-        out List<Vector3> detour)
+        out List<Vector3> detour, PotChoice? choice)
     {
         detour = [];
         var startDistance = DistanceXZ(start, blockedZone.Center);
@@ -256,10 +266,12 @@ public static class AggroAvoidancePlanner
             }
 
             var length = CalculateLength(completeCandidate);
+            if (choice != null) length = choice.Cost(blockedZone, (int)direction, length);
             if (length < bestLength)
             {
                 bestLength = length;
                 best = candidate;
+                choice?.Select(blockedZone, (int)direction);
             }
         }
 

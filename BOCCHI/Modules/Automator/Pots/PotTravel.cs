@@ -28,6 +28,7 @@ public sealed class PotTravel
     private long since;
     private int attempts;
     public bool Blocked { get; set; }
+    internal PotSteering? Steering { get; init; }
     private readonly Vector3 destination;
 
     public PotTravel(Vector3 start, Vector3 goal, long now)
