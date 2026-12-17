@@ -334,7 +334,7 @@ public class AutomatorModule : Module
 
     public override void OnTerritoryChanged(uint id)
     {
-        Islands.Unbind(potCycles);
+        Islands.TerritoryChanged(potCycles, id);
         acceptIslandAfter = DateTimeOffset.UtcNow.AddSeconds(3);
         directRsr.Update(false, Environment.TickCount64);
         ResetDeathReturn();

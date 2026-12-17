@@ -183,6 +183,10 @@ static void RunPotIslandTests()
         Assert(sm.Update(when, input) == InstanceRotationAction.RequestExit &&
                sm.Update(when, input) == InstanceRotationAction.None, "Exit once");
         islands.Leaving(when, true);
+        Assert(islands.Bind(tracker, a, when.AddMilliseconds(110)) &&
+               islands.Arrived(when.AddMilliseconds(110), cfg) == null && islands.Travelling && !islands.Ready,
+            "Exit request +110ms: old island must not count as arrival");
+        islands.TerritoryChanged(tracker, 1278);
         input = input with { TerritoryId = 0, PotTarget = 0 };
         sm.Update(when.AddSeconds(1), input);
         Assert(sm.Update(when.AddSeconds(15), input) == InstanceRotationAction.None, "Wait outside");
@@ -191,6 +195,7 @@ static void RunPotIslandTests()
         when = when.AddSeconds(25);
         sm.Update(when, input with { TerritoryId = destination });
         Assert(sm.State == InstanceRotationState.Monitoring, "Entry complete");
+        islands.TerritoryChanged(tracker, destination);
         Bind(new(destination, 100), when);
         Assert(islands.Arrived(when, cfg) == (i < 2) && islands.Arrived(when, cfg) == null, "Arrival counted once");
         Assert(islands.Target(when, cfg, false) == 0, "No immediate re-exit");
@@ -243,8 +248,49 @@ static void RunPotIslandTests()
     Bind(a, pending);
     islands.Opened(pending);
     islands.Leaving(pending, true);
+    islands.TerritoryChanged(tracker, 1278);
+    islands.TerritoryChanged(tracker, north);
     Bind(new(north, 777), pending.AddSeconds(25));
     Assert(islands.Arrived(pending.AddSeconds(26), cfg) == false && !islands.Ready, "Wait on unknown island");
+    // Replay the Dec 17 exit timing, with both possible outcomes after entry.
+    foreach (var same in new[] { true, false })
+    {
+        var guard = new PotIslands();
+        var cycles = new PotCycleTracker();
+        var oldIsland = new PotIsland(north, 3342337);
+        var next = same ? oldIsland : new PotIsland(north, 3670016);
+        void Stable(PotIsland id, int ms)
+        {
+            Assert(!guard.Bind(cycles, id, t.AddMilliseconds(ms)) &&
+                guard.Bind(cycles, id, t.AddMilliseconds(ms + 1)), "Two stable samples after transition");
+        }
+        Stable(oldIsland, -100);
+        guard.Leaving(t, true);
+        Assert(guard.Arrived(t.AddMilliseconds(110), cfg) == null, "Pre-exit frame");
+        guard.TerritoryChanged(cycles, 0);
+        guard.TerritoryChanged(cycles, north);
+        Stable(oldIsland, 400);
+        Assert(guard.Arrived(t.AddSeconds(1), cfg) == null, "Missing exit or transient loading");
+        guard.TerritoryChanged(cycles, 1278);
+        Stable(oldIsland, 1514);
+        Assert(guard.Arrived(t.AddSeconds(3), cfg) == null, "Missing entry");
+        guard.TerritoryChanged(cycles, north);
+        Assert(!guard.Bind(cycles, new(north, 0), t.AddMilliseconds(22319)), "Ignore zero ID");
+        Assert(!guard.Bind(cycles, oldIsland, t.AddMilliseconds(22400)) &&
+            guard.Arrived(t.AddMilliseconds(22400), cfg) == null, "One stale sample");
+        guard.Unbind(cycles);
+        Stable(next, 22500);
+        Assert(guard.Arrived(t.AddSeconds(23), cfg) == same &&
+            guard.Arrived(t.AddSeconds(24), cfg) == null, "Count actual arrival exactly once");
+        guard.Leaving(t.AddSeconds(30), false);
+        guard.TerritoryChanged(cycles, 1278);
+        guard.Cancel();
+        guard.TerritoryChanged(cycles, north);
+        Stable(next, 55000);
+        Assert(guard.Arrived(t.AddSeconds(56), cfg) == null, "Cancelled transfer");
+        guard.Leaving(t.AddMinutes(1), true);
+        Assert(guard.Arrived(t.AddMinutes(5), cfg) == null && !guard.Travelling, "Failed exit expires");
+    }
     var ordinary = new PotCycleTracker();
     ordinary.Update(north, 2072, t, t);
     var watch = new PotIslands();

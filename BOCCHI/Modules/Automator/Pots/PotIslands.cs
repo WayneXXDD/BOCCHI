@@ -16,6 +16,8 @@ internal sealed class PotIslands
     private readonly Dictionary<PotIsland, PotCycleSnapshot> observed = new();
     private PotIsland sample;
     private PotIsland departed;
+    private bool sawOutside;
+    private uint enteredTerritory;
     private DateTimeOffset leftAt, due, expires, cooldown;
     private int attempts;
     private bool armed;
@@ -30,6 +32,8 @@ internal sealed class PotIslands
         armed = false;
         attempts = 0;
         departed = default;
+        sawOutside = false;
+        enteredTerritory = 0;
     }
 
     public void Unbind(PotCycleTracker tracker)
@@ -91,18 +95,38 @@ internal sealed class PotIslands
     public void Leaving(DateTimeOffset now, bool smart)
     {
         departed = Current;
+        sawOutside = false;
+        enteredTerritory = 0;
         leftAt = now;
         armed = false;
         if (smart) attempts++;
         else attempts = 0;
     }
 
+    // A command can be accepted while the old island remains readable for many frames.
+    // Only actual territory events count. Unbind also runs for transient ID loss.
+    public void TerritoryChanged(PotCycleTracker tracker, uint territory)
+    {
+        Unbind(tracker);
+        if (!Travelling || territory == 0) return;
+        if (!ZoneData.IsOccultCrescentTerritory(territory))
+        {
+            sawOutside = true;
+            enteredTerritory = 0;
+        }
+        else if (sawOutside)
+            enteredTerritory = territory;
+    }
+
     public bool? Arrived(DateTimeOffset now, AutomatorConfig cfg)
     {
-        if (!departed.Valid || !Current.Valid) return null;
+        if (!Travelling) return null;
+        if (now - leftAt > TimeSpan.FromMinutes(3)) { Cancel(); return null; }
+        if (!Current.Valid || enteredTerritory != Current.Territory) return null;
         var same = departed == Current;
         departed = default;
-        if (now - leftAt > TimeSpan.FromMinutes(3)) { Cancel(); return null; }
+        sawOutside = false;
+        enteredTerritory = 0;
         if (attempts > 0 && attempts >= Math.Clamp(cfg.PotRetries, 1, 5))
         {
             cooldown = now.AddMinutes(Math.Clamp(cfg.PotCooldown, 1, 30));
