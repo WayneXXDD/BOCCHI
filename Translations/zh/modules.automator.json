@@ -10,6 +10,10 @@
           "label": "AI选择",
           "tooltip": "选择所使用的AI插件"
         },
+        "pot_defense": {"label": "魔法罐反击自动防御 (PLD)", "tooltip": "仅限寻宝反击. 需要直接控制 RSR."},
+        "pot_rampart": {"label": "普通减伤 Rampart HP (%)", "tooltip": "HP (%) <="},
+        "pot_guardian": {"label": "强减伤 Guardian / Sentinel HP (%)", "tooltip": "HP (%) <="},
+        "pot_hallowed": {"label": "无敌 Hallowed Ground HP (%)", "tooltip": "HP (%) <="},
         "direct_rsr_control": {
           "label": "直接控制 RSR",
           "tooltip": "FATE 和 CE 战斗时切换 RSR 至 Auto，结束后关闭。需要加载 Rotation Solver Reborn。"

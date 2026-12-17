@@ -10,6 +10,10 @@
           "label": "AI provider",
           "tooltip": "The mechanic AI provider you use"
         },
+        "pot_defense": {"label": "Pot counterattack defense (PLD)", "tooltip": "Only while defending during pot coffer hunts. Requires direct RSR control. Hallowed Ground takes priority."},
+        "pot_rampart": {"label": "Rampart HP (%)", "tooltip": "HP (%) <="},
+        "pot_guardian": {"label": "Guardian / Sentinel HP (%)", "tooltip": "HP (%) <="},
+        "pot_hallowed": {"label": "Hallowed Ground HP (%)", "tooltip": "HP (%) <="},
         "direct_rsr_control": {
           "label": "Control RSR directly (直接控制 RSR)",
           "tooltip": "Use RSR Auto for FATE and CE combat, then turn it off. Requires Rotation Solver Reborn."

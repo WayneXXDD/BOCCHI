@@ -388,6 +388,22 @@ public class ConfigWindow(Plugin primaryPlugin, Config config) : OcelotConfigWin
         DrawBoolean(module, cfg, nameof(cfg.PrepositionToPots), potsDisabled);
         DrawInt(module, cfg, nameof(cfg.PotSpawnLeadMinutes), 0, 15, potsDisabled || !cfg.PrepositionToPots);
         DrawBoolean(module, cfg, nameof(cfg.FarmPotChests), potsDisabled);
+        if (cfg.FarmPotChests)
+        {
+            ImGui.Indent();
+            DrawBoolean(module, cfg, nameof(cfg.PotDefense), potsDisabled);
+            if (cfg.PotDefense)
+            {
+                ImGui.Indent();
+                if (!cfg.DirectRsrControl)
+                    ImGui.TextDisabled(module.T("config.pot_defense.tooltip"));
+                DrawInt(module, cfg, nameof(cfg.PotRampart), 1, 100, potsDisabled);
+                DrawInt(module, cfg, nameof(cfg.PotGuardian), 1, 100, potsDisabled);
+                DrawInt(module, cfg, nameof(cfg.PotHallowed), 1, 100, potsDisabled);
+                ImGui.Unindent();
+            }
+            ImGui.Unindent();
+        }
         DrawBoolean(module, cfg, nameof(cfg.FarmRerollPotChests), potsDisabled || !cfg.FarmPotChests);
         DrawInt(module, cfg, nameof(cfg.PotFateCutoffMinutes), 0, 30, potsDisabled);
         DrawInt(module, cfg, nameof(cfg.PotCriticalEncounterCutoffMinutes), 0, 30, potsDisabled);

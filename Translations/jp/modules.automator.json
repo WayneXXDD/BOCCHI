@@ -10,6 +10,10 @@
           "label": "AIプロバイダー",
           "tooltip": "使用するメカニカルAIプロバイダー"
         },
+        "pot_defense": {"label": "魔法の壺 自動防御 (PLD)", "tooltip": "宝箱探索の反撃時のみ. RSR の直接制御が必要."},
+        "pot_rampart": {"label": "ランパート HP (%)", "tooltip": "HP (%) <="},
+        "pot_guardian": {"label": "ガーディアン / センチネル HP (%)", "tooltip": "HP (%) <="},
+        "pot_hallowed": {"label": "インビンシブル HP (%)", "tooltip": "HP (%) <="},
         "direct_rsr_control": {
           "label": "RSR を直接制御",
           "tooltip": "FATE・CE 戦闘時に RSR を Auto にし、終了時にオフにします。Rotation Solver Reborn が必要です。"

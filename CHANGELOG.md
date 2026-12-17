@@ -1,3 +1,7 @@
+# 3.6.4.13
+
+3.6.4.13 魔法罐尋寶反擊新增騎士自動防禦, 需直接控制 RSR. 預設關閉, 可各自調整三種防禦的血量門檻.
+
 # 3.6.4.12
 
 - Use Traditional Chinese UI on English clients and merge the required glyphs.

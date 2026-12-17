@@ -205,6 +205,10 @@
           "tooltip": "Essaye de cibler l'ennemi au centre du groupe."
         },
         "title": "Configuration du mode Illégal",
+        "pot_defense": {"label": "Défense des pots (PLD)", "tooltip": "En riposte pendant la chasse aux coffres. Contrôle direct de RSR requis."},
+        "pot_rampart": {"label": "Rempart HP (%)", "tooltip": "HP (%) <="},
+        "pot_guardian": {"label": "Gardien / Sentinelle HP (%)", "tooltip": "HP (%) <="},
+        "pot_hallowed": {"label": "Invincible HP (%)", "tooltip": "HP (%) <="},
         "direct_rsr_control": {
           "label": "Contrôler RSR directement",
           "tooltip": "Active le mode Auto de RSR en combat ALÉA et CE, puis le désactive. Nécessite Rotation Solver Reborn."

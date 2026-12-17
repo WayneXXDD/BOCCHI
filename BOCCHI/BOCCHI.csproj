@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Dalamud.CN.NET.Sdk/15.0.0">
     <PropertyGroup>
-        <Version>3.6.4.12</Version>
+        <Version>3.6.4.13</Version>
         <Authors>KanoNoUta;岚玉棠;WayneXXDD</Authors>
         <Description>A helper for Occult Crescent.</Description>
         <PackageProjectUrl>https://github.com/WayneXXDD/BOCCHI</PackageProjectUrl>
@@ -48,5 +48,8 @@
         <PackageReference Include="FFXIVOcelot" Version="1.1.5" />
         <PackageReference Include="Pictomancy" Version="1.0.3" />
         <PackageReference Include="TextCopy" Version="6.2.1" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+        <InternalsVisibleTo Include="BOCCHI.DataSmoke" />
     </ItemGroup>
 </Project>

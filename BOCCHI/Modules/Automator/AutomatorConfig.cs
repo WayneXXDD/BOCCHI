@@ -1005,4 +1005,9 @@ public class AutomatorConfig : ModuleConfig
     }
 
     [Checkbox] public bool DirectRsrControl { get; set; } = false;
+
+    [Checkbox] public bool PotDefense { get; set; }
+    [IntRange(1, 100)] public int PotRampart { get; set; } = 80;
+    [IntRange(1, 100)] public int PotGuardian { get; set; } = 60;
+    [IntRange(1, 100)] public int PotHallowed { get; set; } = 30;
 }

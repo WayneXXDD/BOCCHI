@@ -10,6 +10,10 @@
           "label": "AI 插件",
           "tooltip": "選擇所使用的 AI 插件"
         },
+        "pot_defense": {"label": "魔法罐反擊自動防禦 (PLD)", "tooltip": "僅在尋寶反擊期間由 RSR 執行. 需開啟直接控制 RSR. 門檻相同時優先無敵, 再強減傷."},
+        "pot_rampart": {"label": "一般減傷 Rampart HP (%)", "tooltip": "HP (%) <="},
+        "pot_guardian": {"label": "強減傷 Guardian / Sentinel HP (%)", "tooltip": "HP (%) <="},
+        "pot_hallowed": {"label": "無敵 Hallowed Ground HP (%)", "tooltip": "HP (%) <="},
         "direct_rsr_control": {
           "label": "直接控制 RSR",
           "tooltip": "FATE 和 CE 戰鬥時開啟 RSR Auto, 結束後關閉. 魔法罐尋寶時遇襲會先下坐騎, 再鎖定攻擊者反擊. 需要 Rotation Solver Reborn."

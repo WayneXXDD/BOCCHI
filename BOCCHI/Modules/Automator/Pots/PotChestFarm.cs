@@ -139,6 +139,7 @@ public sealed class PotChestFarm
     private bool hasOpenedChest;
 
     private bool defending;
+    private readonly PotDefense defense = new();
     internal bool IsDefending => defending && !Svc.Condition[ConditionFlag.Mounted];
     private readonly PotDefenseMount defenseMount = new();
     private PotSearchProgress search = new();
@@ -363,6 +364,9 @@ public sealed class PotChestFarm
         if (mounted)
             return true;
 
+        if (module.Config.PotDefense && module.Config.DirectRsrControl && module.Config.FarmPotChests)
+            defense.Update(module.Config);
+
         if (EzThrottler.Throttle("Pots.SelfDefense", 1000))
         {
             var attacker = TargetHelper.Enemies.FirstOrDefault(enemy => enemy.IsTargetable && !enemy.IsDead && enemy.TargetObjectId == player.GameObjectId);
@@ -390,6 +394,7 @@ public sealed class PotChestFarm
         }
 
         defending = false;
+        defense.Reset();
         defenseMount.Request(false, 0);
         detours = new PotDetourBudget();
         passage = new PotPassage();

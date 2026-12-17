@@ -2241,6 +2241,49 @@ Assert(typeof(CriticalEncounterSnapshot).GetProperties().All(property =>
             "FFXIVClientStructs.FFXIV.Client.System.String.Utf8String" and not
             "FFXIVClientStructs.FFXIV.Client.Game.UI.MapMarkerData"),
     "Critical Encounter snapshots must copy native strings and map markers into managed values.");
+{
+    var c = Newtonsoft.Json.JsonConvert.DeserializeObject<AutomatorConfig>(
+        """{"DirectRsrControl":true,"FarmPotChests":true}""") ?? throw new InvalidOperationException();
+    var d = new PotDefense();
+    uint Pick(uint hp, long t = 0, bool covered = false, bool inv = true, uint strong = PotDefense.Guardian,
+        bool basic = true, uint max = 100) => d.Choose(t, c, hp, max, covered, inv, strong, basic);
+    Assert(!c.PotDefense && Pick(1) == 0 && c.PotRampart == 80 && c.PotGuardian == 60 && c.PotHallowed == 30, "legacy defaults");
+    c.PotDefense = true;
+    Assert(PotDefense.Eligible(c, 19, false) && !PotDefense.Eligible(c, 19, true) &&
+           !PotDefense.Eligible(c, 21, false), "PLD only");
+    Assert(!PotDefense.CanSend(true, null) && !PotDefense.CanSend(false, true) &&
+           !PotDefense.CanSend(true, false) && PotDefense.CanSend(true, true), "RSR IPC");
+    Assert(PotDefense.BlocksRegular(1191) && PotDefense.BlocksRegular(3829) &&
+           PotDefense.BlocksRegular(2674) && !PotDefense.BlocksRegular(0), "mitigation statuses");
+    c.DirectRsrControl = false;
+    Assert(Pick(1) == 0, "RSR disabled");
+    c.DirectRsrControl = true;
+    c.FarmPotChests = false;
+    Assert(Pick(1) == 0, "outside coffer farm");
+    c.FarmPotChests = true;
+    for (uint hp = 0; hp <= 10000; hp++)
+    {
+        var expected = hp == 0 || hp > 8000 ? 0u : hp <= 3000 ? 30u : hp <= 6000 ? 36920u : 7531u;
+        Assert(Pick(hp, max: 10000) == expected, "HP priority");
+    }
+    Assert(Pick(1, max: 0) == 0 && Pick(101) == 0 && Pick(50, covered: true) == 0 &&
+           Pick(20, covered: true) == 30 && Pick(20, inv: false) == 36920 &&
+           Pick(20, inv: false, strong: 17) == 17 && Pick(20, inv: false, strong: 0) == 7531 &&
+           Pick(20, inv: false, strong: 0, basic: false) == 0, "cooldowns and overlap");
+    d.Submitted(100, 7531);
+    Assert(Pick(20, 499) == 0 && Pick(20, 500) == 30 && Pick(40, 1299) == 0 && Pick(40, 1300) == 36920, "retry delay");
+    d.Reset();
+    Assert(Pick(20) == 30 && Enumerable.Range(0, 1000).Count(t => d.Poll(t)) == 10, "reset and throttle");
+    c.PotRampart = 45;
+    c.PotGuardian = 45;
+    c.PotHallowed = 45;
+    c.PotDefense = false;
+    var saved = Newtonsoft.Json.JsonConvert.DeserializeObject<AutomatorConfig>(Newtonsoft.Json.JsonConvert.SerializeObject(c));
+    Assert(saved is { PotDefense: false, PotRampart: 45, PotGuardian: 45, PotHallowed: 45 }, "saved thresholds");
+    c.PotDefense = true;
+    Assert(Pick(46) == 0 && Pick(45) == 30, "equal thresholds");
+    Console.WriteLine("Pot defense: legacy settings, scope, 10001 HP values, fallback, cooldowns, throttle and reset passed.");
+}
 RunCeCrowdsourceTests();
 var clientStructsAssembly = Assembly.Load(
     typeof(CriticalEncounterTracker).Assembly.GetReferencedAssemblies()
