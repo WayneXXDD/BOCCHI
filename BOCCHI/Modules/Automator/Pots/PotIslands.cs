@@ -122,7 +122,9 @@ internal sealed class PotIslands
     {
         if (!Travelling) return null;
         if (now - leftAt > TimeSpan.FromMinutes(3)) { Cancel(); return null; }
-        if (!Current.Valid || enteredTerritory != Current.Territory) return null;
+        // Preserve the ordinary timed rotation observer. Only pot-driven
+        // transfers need this additional exit / entry confirmation.
+        if (!Current.Valid || (attempts > 0 && enteredTerritory != Current.Territory)) return null;
         var same = departed == Current;
         departed = default;
         sawOutside = false;

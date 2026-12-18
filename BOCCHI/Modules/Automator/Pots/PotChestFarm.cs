@@ -61,7 +61,6 @@ public sealed class PotChestFarm
 
     private const int MaxHintReadings = 10;
 
-    private static readonly TimeSpan BuffWaitTimeout = TimeSpan.FromSeconds(25);
 
     private static readonly TimeSpan ElixirInterval = TimeSpan.FromSeconds(4);
 
@@ -163,6 +162,8 @@ public sealed class PotChestFarm
     private DateTimeOffset lastPathIssuedAt = DateTimeOffset.MinValue;
 
     private readonly PotPathWatch route = new();
+    private readonly PotPadRoute padRoute = new();
+    private bool graceForFate;
     private bool openingInReach;
     private readonly List<Vector3> potPads;
     private readonly HashSet<ulong> failedChests = new();
@@ -227,6 +228,7 @@ public sealed class PotChestFarm
             {
                 StopMoving(vnav, blocked: true);
                 steering.Reset();
+                padRoute.Reset();
                 route.Reset();
                 smart = false;
             }
@@ -238,6 +240,7 @@ public sealed class PotChestFarm
         {
             if (lastPathDestination.HasValue) StopMoving(vnav, blocked: true);
             steering.Reset();
+            padRoute.Reset();
             route.Reset();
             detours = new PotDetourBudget();
             passage = new PotPassage();
@@ -333,6 +336,7 @@ public sealed class PotChestFarm
         IsFinished = true;
         FinishReason = reason;
         steering.Reset();
+        padRoute.Reset();
         ninjaHide.Finish();
         hints.Disarm();
         StopMoving(vnav);
@@ -375,6 +379,7 @@ public sealed class PotChestFarm
         {
             defending = true;
             steering.Reset();
+            padRoute.Reset();
             StopMoving(vnav, blocked: true);
             module.SetAiProviderEnabled(true);
             Svc.Log.Info("[Pots] Attacked during the coffer farm; starting defense.");
@@ -446,10 +451,20 @@ public sealed class PotChestFarm
             return;
         }
 
-        if (now - phaseStartedAt >= BuffWaitTimeout)
+        var elapsed = now - phaseStartedAt;
+        if (PotPadRoute.WaitForReward(elapsed, graceForFate)) return;
+        if (!graceForFate && TerritoryId == ZoneData.NORTHHORN)
         {
-            Finish(vnav, "no Cache Me If You Can after the pot");
+            graceForFate = Svc.Fates.Any(fate => fate.FateId == FateId);
+            if (graceForFate && PotPadRoute.WaitForReward(elapsed, true))
+            {
+                Svc.Log.Debug($"[Pots] FATE {FateId} still listed after 25s. Waiting up to 15s more for reward.");
+                return;
+            }
         }
+        if (TerritoryId == ZoneData.NORTHHORN)
+            Svc.Log.Info($"[Pots] Reward status {CacheMeStatusId} absent after {elapsed.TotalSeconds:F1}s, fate={FateId}, grace={graceForFate}.");
+        Finish(vnav, "no Cache Me If You Can after the pot");
     }
 
     private void HandleElixirAtCenter(VNavmesh vnav, DateTimeOffset now)
@@ -559,17 +574,28 @@ public sealed class PotChestFarm
         var liveNearTarget = FindUnopenedRevealNear(target, ChestSearchRadius, allowUntargetableWithin: ChestSearchRadius)
                              ?? FindChestNear(target);
         var pathTarget = liveNearTarget?.Position ?? target;
+        var staticPad = smart && liveNearTarget == null;
+        if (staticPad)
+        {
+            var result = PreparePad(vnav, target, out pathTarget);
+            if (result == PadResult.Wait) return;
+            if (result == PadResult.Skip)
+            {
+                SkipCandidate(vnav, "no usable mesh near the pad");
+                return;
+            }
+        }
         var distance = PotTreasureFilter.Distance2D(player.Position, pathTarget);
-        if (distance > PotApproach.Reach)
+        if (staticPad ? !PotPadRoute.Arrived(player.Position, pathTarget) : distance > PotApproach.Reach)
         {
             settledAt = null;
-            if (ExhaustedPaths(vnav, pathTarget, distance, now))
+            if (ExhaustedPaths(vnav, pathTarget, distance, now, staticPad))
             {
                 SkipCandidate(vnav, "could not reach the pad");
                 return;
             }
 
-            MoveTo(vnav, pathTarget, now);
+            MoveTo(vnav, pathTarget, now, staticPad: staticPad);
             return;
         }
 
@@ -706,18 +732,22 @@ public sealed class PotChestFarm
             return;
         }
 
-        var distance = PotTreasureFilter.Distance2D(player.Position, pad);
-        if (distance > PotApproach.Reach)
+        var destination = pad;
+        var result = smart ? PreparePad(vnav, pad, out destination) : PadResult.Ready;
+        if (result == PadResult.Wait) return;
+        var distance = PotTreasureFilter.Distance2D(player.Position, destination);
+        if (result == PadResult.Skip || (smart ? !PotPadRoute.Arrived(player.Position, destination) : distance > PotApproach.Reach))
         {
-            if (ExhaustedPaths(vnav, pad, distance, now))
+            if (result == PadResult.Skip || ExhaustedPaths(vnav, destination, distance, now, smart))
             {
+                if (result == PadResult.Skip) StopMoving(vnav);
                 Svc.Log.Info($"[Pots] Skipping blind pad {pad}: could not reach it.");
                 blindChests.Dequeue();
                 route.Reset();
                 return;
             }
 
-            MoveTo(vnav, pad, now);
+            MoveTo(vnav, destination, now, staticPad: smart);
             return;
         }
 
@@ -1365,14 +1395,42 @@ public sealed class PotChestFarm
 
     // ---- Movement --------------------------------------------------------------
 
-    private void MoveTo(VNavmesh vnav, Vector3 destination, DateTimeOffset now, bool mount = true)
+    private PadResult PreparePad(VNavmesh vnav, Vector3 seed, out Vector3 target)
+    {
+        if (padRoute.Cached(seed, out target)) return PadResult.Ready;
+        if (padRoute.Waiting(seed, Environment.TickCount64)) return PadResult.Wait;
+        return ProbePad(vnav, seed, out target);
+    }
+
+    private PadResult ProbePad(VNavmesh vnav, Vector3 seed, out Vector3 target)
+    {
+        target = seed;
+        try
+        {
+            if (!vnav.IsReady()) return PadResult.Wait;
+            var result = padRoute.Resolve(seed, Environment.TickCount64, point =>
+                PotPadRoute.Project(point,
+                    (pos, width, height) => vnav.FindNearestPointOnMesh(pos, width, height),
+                    pos => vnav.FindPointOnFloor(pos, false, 1.75f)), out target);
+            if (result == PadResult.Ready && Math.Abs(seed.Y - target.Y) > 4)
+                Svc.Log.Debug($"[Pots] Confirmed mesh height for {seed}: {target.Y:F2}.");
+            return result;
+        }
+        catch (Exception e)
+        {
+            Svc.Log.Debug($"[Pots] Projection unavailable, retaining original route: {e.Message}");
+            return padRoute.Resolve(seed, Environment.TickCount64, static p => p, out target);
+        }
+    }
+
+    private void MoveTo(VNavmesh vnav, Vector3 destination, DateTimeOffset now, bool mount = true, bool staticPad = false)
     {
         var player = Svc.Objects.LocalPlayer!;
         if (smart ? steering.Waiting(Environment.TickCount64) : detours.Waiting(destination, now))
             return;
         var target = PathablePosition(destination, player.Position.Y);
         var distance = PotTreasureFilter.Distance2D(player.Position, target);
-        if (distance <= PotApproach.Reach)
+        if (staticPad ? PotPadRoute.Arrived(player.Position, target) : distance <= PotApproach.Reach)
         {
             StopMoving(vnav);
             return;
@@ -1428,7 +1486,7 @@ public sealed class PotChestFarm
         }
 
         // Retry the real point once when a mesh snap stopped short.
-        var snapped = route.Retries == 1 ? target : SnapToMesh(vnav, target);
+        var snapped = staticPad ? padRoute.Endpoint(target) : route.Retries == 1 ? target : SnapToMesh(vnav, target);
         if (passing)
         {
             AggroAvoidanceNavigation.PathfindAndMoveToUnmodified(vnav, snapped, false);
@@ -1444,6 +1502,7 @@ public sealed class PotChestFarm
         }
         meshGoal = snapped;
         AggroAvoidanceNavigation.PathfindPot(vnav, snapped, smart ? steering : null);
+        if (staticPad) padRoute.Sent(player.Position, Environment.TickCount64);
     }
 
     private static Vector3 PathablePosition(Vector3 position, float playerY)
@@ -1518,7 +1577,7 @@ public sealed class PotChestFarm
         return retry;
     }
 
-    private bool ExhaustedPaths(VNavmesh vnav, Vector3 target, float distance, DateTimeOffset now)
+    private bool ExhaustedPaths(VNavmesh vnav, Vector3 target, float distance, DateTimeOffset now, bool staticPad = false)
     {
         if (smart)
         {
@@ -1554,6 +1613,15 @@ public sealed class PotChestFarm
             return false;
         }
         var paused = Automator.IsChainActive || ninjaHide.IsHolding || Player.IsCasting;
+        if (staticPad && !paused && Svc.Objects.LocalPlayer is { } player &&
+            padRoute.Stalled(player.Position, Environment.TickCount64) && !Player.IsMoving && vnav.IsReady() &&
+            !vnav.IsRunning() && !vnav.IsPathfinding() && !vnav.IsSimpleMoveInProgress())
+        {
+            Svc.Log.Debug($"[Pots] No progress on two idle route submissions for {target}.");
+            StopMoving(vnav, blocked: true);
+            route.Reset();
+            return true;
+        }
         if (smart && steering.TakeProgress()) paused = true;
         var decision = route.Observe(target, distance, now, paused, Player.IsMoving);
         if (decision == PotPathDecision.Continue)

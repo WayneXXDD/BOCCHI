@@ -35,6 +35,69 @@ static void Assert(bool condition, string message)
     }
 }
 
+static void RunPotPadTests()
+{
+    var a = new Vector3(-184, 53.15f, 91);
+    var b = new Vector3(-172.6f, 53.15f, 103.2f);
+    var seed = new Vector3(47.6f, 3.8843424f, -218.3f);
+    var pads = PotZoneData.GetPrimaryPads(2073);
+    Assert(pads.Contains(a) && pads.Contains(b) && pads.Count(PotPadRoute.SuspectHeight) == 2, "North 2073 scope");
+    var plan = new PotPadRoute();
+    int calls = 0;
+    Vector3? Missing(Vector3 p)
+    {
+        calls++;
+        return PotPadRoute.Project(p, (_, _, _) => null, _ => null);
+    }
+    // Dec 18 failed endpoints. Simulate persistent misses, not a live navmesh.
+    foreach (var point in new[] { a, b })
+    {
+        calls = 0;
+        for (int ms = 0; ms < 1000; ms += 5)
+            Assert(plan.Resolve(point, ms, Missing, out _) == PadResult.Wait, "Bounded probe backoff");
+        Assert(plan.Resolve(point, 1000, Missing, out _) == PadResult.Skip && calls == 2, "Skip missing surface");
+        plan.Reset();
+        var low = point with { Y = 3.8f };
+        Assert(PotPadRoute.Project(point, (p, _, _) => p.Y < 5 ? low : null, _ => low) == low,
+            "A lower floor must also have local mesh support");
+        Assert(PotPadRoute.Project(point, (_, _, _) => null, _ => low) == null, "Unsupported floor");
+        Assert(PotPadRoute.Project(point, (_, _, _) => low, _ => low + 5 * Vector3.UnitX) == null, "Off-axis floor");
+        Assert(PotPadRoute.Project(point, (p, _, _) => p, _ => low) == point, "Prefer correct upper level");
+        Assert(PotPadRoute.Project(point, (_, _, _) => null, _ => point with { Y = float.NaN }) == null, "NaN");
+        Assert(!PotPadRoute.Arrived(low, point), "Wrong floor");
+    }
+    Assert(PotPadRoute.Project(seed, (_, _, _) => seed - 45 * Vector3.UnitY, p => p - 48 * Vector3.UnitY) == null, "Do not remap arbitrary heights");
+    foreach (var p in pads)
+    {
+        var projected = PotPadRoute.Project(p, (query, _, _) => query, _ => throw new InvalidOperationException("Unexpected floor scan"));
+        Assert(projected == p && PotPadRoute.Arrived(p, p), "A valid mesh must preserve original 2073 coordinates");
+    }
+    var edge = seed + 3 * Vector3.UnitX;
+    Assert(PotPadRoute.Project(seed, (_, _, _) => edge, _ => null) == edge, "Keep walk-in");
+    Assert(PotPadRoute.Project(seed, (_, _, _) => new Vector3(42.75f, 4, -212.25f), _ => null) == null, "Do not loop at a distant snap");
+    Assert(plan.Resolve(seed, 0, Missing, out _) == PadResult.Wait, "Initial mesh unavailable");
+    Assert(plan.Resolve(seed, 1000, _ => edge, out var target) == PadResult.Ready && target == seed &&
+           plan.Endpoint(target) == edge && !PotPadRoute.Arrived(edge, target), "Keep original pad for the final approach");
+    for (int i = 0; i < 5000; i++)
+        Assert(plan.Cached(seed, out var cached) && cached == seed, "Reuse stable projection");
+    var start = new Vector3(-81.4f, 2.4f, -22.4f);
+    plan.Sent(start, 0);
+    Assert(!plan.Stalled(start, 2500), "One failure is inconclusive");
+    plan.Sent(start, 2500);
+    Assert(!plan.Stalled(start, 4499) && plan.Stalled(start, 4500), "Bound idle retries");
+    Assert(!plan.Stalled(start + Vector3.UnitX * 2, 4501) && !plan.Stalled(start, 4600), "Reset after movement");
+    plan.Sent(start, 4700);
+    plan.Sent(start, 7200);
+    plan.Reset();
+    Assert(!plan.Cached(seed, out _) && !plan.Stalled(start, 10000), "Defense, death and stop forget pending routes");
+    Assert(PotPadRoute.WaitForReward(TimeSpan.FromMilliseconds(24999), false) &&
+        !PotPadRoute.WaitForReward(TimeSpan.FromSeconds(25), false) &&
+        PotPadRoute.WaitForReward(TimeSpan.FromSeconds(25), true) &&
+        PotPadRoute.WaitForReward(TimeSpan.FromSeconds(39), true) &&
+        !PotPadRoute.WaitForReward(TimeSpan.FromSeconds(40), true), "Bound grace for a still-listed FATE");
+    Console.WriteLine("Pot pads: projection, floor checks, probe cache, idle retries, reward grace and reset passed.");
+}
+
 static void RunPotSteeringTests()
 {
     var cfg = Newtonsoft.Json.JsonConvert.DeserializeObject<AutomatorConfig>("{}") ?? throw new InvalidOperationException();
@@ -288,6 +351,8 @@ static void RunPotIslandTests()
         guard.TerritoryChanged(cycles, north);
         Stable(next, 55000);
         Assert(guard.Arrived(t.AddSeconds(56), cfg) == null, "Cancelled transfer");
+        guard.Leaving(t.AddSeconds(57), false);
+        Assert(guard.Arrived(t.AddSeconds(58), cfg) == true && !guard.Ready, "Ordinary rotation observation unchanged");
         guard.Leaving(t.AddMinutes(1), true);
         Assert(guard.Arrived(t.AddMinutes(5), cfg) == null && !guard.Travelling, "Failed exit expires");
     }
@@ -2540,6 +2605,7 @@ Assert(typeof(CriticalEncounterSnapshot).GetProperties().All(property =>
             "FFXIVClientStructs.FFXIV.Client.Game.UI.MapMarkerData"),
     "Critical Encounter snapshots must copy native strings and map markers into managed values.");
 {
+    RunPotPadTests();
     RunPotSteeringTests();
     RunPotIslandTests();
     var c = Newtonsoft.Json.JsonConvert.DeserializeObject<AutomatorConfig>(
