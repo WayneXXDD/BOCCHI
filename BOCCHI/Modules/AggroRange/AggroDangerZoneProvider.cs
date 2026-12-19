@@ -17,10 +17,13 @@ public static class AggroDangerZoneProvider
     /// Captures game objects on the framework thread. The returned value is
     /// detached from Dalamud and is safe to pass to the background planner.
     /// </summary>
-    public static unsafe List<AggroDangerZone> Capture(AggroRangeConfig config)
+    public static List<AggroDangerZone> Capture(AggroRangeConfig config) => Capture(config, false);
+
+    internal static unsafe List<AggroDangerZone> Capture(AggroRangeConfig config, bool pot)
     {
         var zones = new List<AggroDangerZone>();
-        if (!ZoneData.IsInNorthHorn() || Svc.Objects.LocalPlayer is not { } player)
+        var south = pot && ZoneData.IsInSouthHorn();
+        if ((!south && !ZoneData.IsInNorthHorn()) || Svc.Objects.LocalPlayer is not { } player)
         {
             return zones;
         }
@@ -36,7 +39,7 @@ public static class AggroDangerZoneProvider
         {
             if (mob is not { IsDead: false, IsTargetable: true }
                 || !mob.IsHostile()
-                || !CommonMobCatalog.TryGet(mob.NameId, out var profile)
+                || !CommonMobCatalog.TryGet(mob.NameId, south, out var profile)
                 || mob.Address == IntPtr.Zero
                 || Vector3DistanceSquaredXZ(player.Position, mob.Position) > maximumDistanceSquared)
             {

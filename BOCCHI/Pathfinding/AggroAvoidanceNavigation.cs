@@ -81,11 +81,11 @@ public static class AggroAvoidanceNavigation
         return vnav.PathfindAndMoveTo(destination, fly);
     }
 
-    internal static bool SmartAvailable => configProvider?.Invoke() is { DynamicReplanning: true } config && ShouldAvoid(config);
+    internal static bool SmartAvailable => configProvider?.Invoke() is { DynamicReplanning: true } config && ShouldAvoid(config, true);
 
     internal static void PathfindPot(VNavmesh vnav, Vector3 destination, PotSteering? steering = null)
     {
-        if (PathfindAndMoveTo(vnav, destination, false) && active is { Travel: null } leg
+        if (PathfindCore(vnav, destination, false, steering != null) && active is { Travel: null } leg
             && IsSameDestination(leg.Destination, destination))
             active = leg with { Travel = new PotTravel(leg.LastProgressPosition, destination, leg.SubmittedAt) { Steering = steering } };
     }
@@ -94,10 +94,13 @@ public static class AggroAvoidanceNavigation
         => active is { Travel.Blocked: true } leg && IsSameDestination(goal, leg.Destination);
 
     public static bool PathfindAndMoveTo(VNavmesh vnav, Vector3 destination, bool fly)
+        => PathfindCore(vnav, destination, fly, false);
+
+    private static bool PathfindCore(VNavmesh vnav, Vector3 destination, bool fly, bool pot)
     {
         lastVnav = vnav;
         var config = configProvider?.Invoke();
-        if (!ShouldAvoid(config))
+        if (!ShouldAvoid(config, pot))
         {
             CancelPending();
             active = null;
@@ -238,7 +241,7 @@ public static class AggroAvoidanceNavigation
         StuckJumpRecovery.Update(active?.Travel?.Steering == null ? lastVnav : null, active != null);
 
         var config = configProvider?.Invoke();
-        if (!ShouldAvoid(config))
+        if (!ShouldAvoid(config, active?.Travel?.Steering != null && config?.DynamicReplanning == true))
         {
             CancelPending();
             active = null;
@@ -310,7 +313,7 @@ public static class AggroAvoidanceNavigation
         path.AddRange(remaining);
         steering?.Path(path);
         IReadOnlyList<AggroDangerZone> zones = AggroAvoidancePlanner.GetRelevantZones(
-            AggroDangerZoneProvider.Capture(config),
+            AggroDangerZoneProvider.Capture(config, steering != null),
             current.Destination);
         var repeated = steering?.Unchanged(path, zones, now) == true;
         if (zones.Count == 0 || AggroAvoidancePlanner.IsPathClear(path, zones, config.VerticalTolerance))
@@ -549,9 +552,13 @@ public static class AggroAvoidanceNavigation
             TaskScheduler.Default);
     }
 
-    private static bool ShouldAvoid(AggroRangeConfig? config)
+    internal static bool SupportsAvoidance(uint territory, bool pot) =>
+        territory == ZoneData.NORTHHORN || (pot && territory == ZoneData.SOUTHHORN);
+
+    private static bool ShouldAvoid(AggroRangeConfig? config, bool pot = false)
     {
-        return config is { Enabled: true, AutoAvoidance: true } && ZoneData.IsInNorthHorn();
+        return config is { Enabled: true, AutoAvoidance: true }
+            && SupportsAvoidance(Svc.ClientState.TerritoryType, pot);
     }
 
     private static bool IsSameDestination(Vector3 left, Vector3 right)

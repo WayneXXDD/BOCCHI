@@ -42,6 +42,46 @@ static void RunPotPadTests()
     var seed = new Vector3(47.6f, 3.8843424f, -218.3f);
     var pads = PotZoneData.GetPrimaryPads(2073);
     Assert(pads.Contains(a) && pads.Contains(b) && pads.Count(PotPadRoute.SuspectHeight) == 2, "North 2073 scope");
+    foreach (var pot in PotZoneData.PotFates)
+    {
+        var north = pot.TerritoryId == ZoneData.NORTHHORN;
+        Assert(AggroAvoidanceNavigation.SupportsAvoidance(pot.TerritoryId, true) &&
+               AggroAvoidanceNavigation.SupportsAvoidance(pot.TerritoryId, false) == north, "Pot navigation scope");
+        foreach (var pad in PotZoneData.GetPrimaryPads(pot.Id).Concat(PotZoneData.GetRerollPads(pot.TerritoryId)))
+        {
+            Assert(PotPadRoute.RequiresProjection(true, false, pad) == (north && (pad == a || pad == b)) &&
+                   !PotPadRoute.RequiresProjection(false, false, pad) &&
+                   !PotPadRoute.RequiresProjection(true, true, pad), "No fast rejection for ordinary pads or live chests");
+        }
+    }
+    Assert(!AggroAvoidanceNavigation.SupportsAvoidance(0, true), "Other territories");
+    foreach (var mob in MobData.SouthHornMobs.Concat(MobData.NorthHornMobs))
+    {
+        bool south = MobData.IsSouthHornMob(mob);
+        Assert(CommonMobCatalog.TryGet((uint)mob, south, out _) &&
+               !CommonMobCatalog.TryGet((uint)mob, !south, out _) &&
+               CommonMobCatalog.TryGet((uint)mob, out _) != south, "Keep island mob catalogs independent");
+    }
+    // Four expired hunts, in order. Each vector is a mesh miss or an idle-path skip.
+    Vector3[][] skips =
+    [
+        [new(-769.25f, 28.97f, -504.51f), new(-330, 42, -628)],
+        [new(-184, 53.15f, 91), new(-512, 42, -389), new(-628.4385f, 49.25f, -449.5009f), new(-769.25f, 28.97f, -504.51f)],
+        [new(-769.25f, 28.97f, -504.51f)],
+        [new(321.198f, 60, -889.8872f), new(1.768392f, 71.706726f, -872.2798f),
+         new(-190, 61.966423f, -763), new(-252.1626f, 66.6995f, -879.5855f), new(-86, 60.706013f, -737)]
+    ];
+    Assert(skips.Select(row => row.Count(point => PotPadRoute.RequiresProjection(true, false, point)))
+        .SequenceEqual(new[] { 0, 1, 0, 0 }), "Only the known bad height may fast-skip in these hunts");
+    var lost = DateTimeOffset.UnixEpoch.AddMinutes(2);
+    var own = new PotReveal(new(714.698f, 69.40357f, 262.6901f), ZoneData.NORTHHORN, lost);
+    bool Wait(PotReveal? reveal, int ms) => PotChestFarm.AwaitingSpawn(reveal, ZoneData.NORTHHORN,
+        DateTimeOffset.UnixEpoch, lost, lost.AddMilliseconds(ms));
+    Assert(Wait(null, 4999) && !Wait(null, 5000) && Wait(own, 5043) && Wait(own, 14999) && !Wait(own, 15000)
+        && !Wait(own with { Territory = ZoneData.SOUTHHORN }, 5043)
+        && !Wait(own with { At = lost.AddMinutes(-3) }, 5043)
+        && !Wait(own with { At = lost.AddSeconds(6) }, 5043), "Personal reveal grace, stale and unrelated events");
+    Console.WriteLine("Pot scope: both islands, ordinary and corrected pads, mob catalogs, delayed personal reveals passed.");
     var plan = new PotPadRoute();
     int calls = 0;
     Vector3? Missing(Vector3 p)

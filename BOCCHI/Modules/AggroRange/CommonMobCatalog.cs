@@ -21,11 +21,19 @@ public static class CommonMobCatalog
     private static readonly HashSet<uint> NorthHornCommonNameIds =
         [.. MobData.NorthHornMobs.Select(mob => (uint)mob)];
 
+    private static readonly HashSet<uint> SouthHornCommonNameIds =
+        [.. MobData.SouthHornMobs.Select(mob => (uint)mob)];
+
     public static int Count => NorthHornCommonNameIds.Count;
 
     public static bool TryGet(uint nameId, out CommonMobProfile profile)
     {
-        if (!NorthHornCommonNameIds.Contains(nameId))
+        return TryGet(nameId, false, out profile);
+    }
+
+    internal static bool TryGet(uint nameId, bool south, out CommonMobProfile profile)
+    {
+        if (!(south ? SouthHornCommonNameIds : NorthHornCommonNameIds).Contains(nameId))
         {
             profile = default;
             return false;

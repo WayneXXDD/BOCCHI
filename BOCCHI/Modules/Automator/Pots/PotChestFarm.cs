@@ -453,7 +453,7 @@ public sealed class PotChestFarm
 
         var elapsed = now - phaseStartedAt;
         if (PotPadRoute.WaitForReward(elapsed, graceForFate)) return;
-        if (!graceForFate && TerritoryId == ZoneData.NORTHHORN)
+        if (!graceForFate && ZoneData.IsOccultCrescentTerritory(TerritoryId))
         {
             graceForFate = Svc.Fates.Any(fate => fate.FateId == FateId);
             if (graceForFate && PotPadRoute.WaitForReward(elapsed, true))
@@ -462,7 +462,7 @@ public sealed class PotChestFarm
                 return;
             }
         }
-        if (TerritoryId == ZoneData.NORTHHORN)
+        if (ZoneData.IsOccultCrescentTerritory(TerritoryId))
             Svc.Log.Info($"[Pots] Reward status {CacheMeStatusId} absent after {elapsed.TotalSeconds:F1}s, fate={FateId}, grace={graceForFate}.");
         Finish(vnav, "no Cache Me If You Can after the pot");
     }
@@ -574,7 +574,7 @@ public sealed class PotChestFarm
         var liveNearTarget = FindUnopenedRevealNear(target, ChestSearchRadius, allowUntargetableWithin: ChestSearchRadius)
                              ?? FindChestNear(target);
         var pathTarget = liveNearTarget?.Position ?? target;
-        var staticPad = smart && liveNearTarget == null;
+        var staticPad = PotPadRoute.RequiresProjection(smart, liveNearTarget != null, target);
         if (staticPad)
         {
             var result = PreparePad(vnav, target, out pathTarget);
@@ -733,12 +733,13 @@ public sealed class PotChestFarm
         }
 
         var destination = pad;
-        var result = smart ? PreparePad(vnav, pad, out destination) : PadResult.Ready;
+        var staticPad = PotPadRoute.RequiresProjection(smart, false, pad);
+        var result = staticPad ? PreparePad(vnav, pad, out destination) : PadResult.Ready;
         if (result == PadResult.Wait) return;
         var distance = PotTreasureFilter.Distance2D(player.Position, destination);
-        if (result == PadResult.Skip || (smart ? !PotPadRoute.Arrived(player.Position, destination) : distance > PotApproach.Reach))
+        if (result == PadResult.Skip || (staticPad ? !PotPadRoute.Arrived(player.Position, destination) : distance > PotApproach.Reach))
         {
-            if (result == PadResult.Skip || ExhaustedPaths(vnav, destination, distance, now, smart))
+            if (result == PadResult.Skip || ExhaustedPaths(vnav, destination, distance, now, staticPad))
             {
                 if (result == PadResult.Skip) StopMoving(vnav);
                 Svc.Log.Info($"[Pots] Skipping blind pad {pad}: could not reach it.");
@@ -747,7 +748,7 @@ public sealed class PotChestFarm
                 return;
             }
 
-            MoveTo(vnav, destination, now, staticPad: smart);
+            MoveTo(vnav, destination, now, staticPad: staticPad);
             return;
         }
 
@@ -983,6 +984,12 @@ public sealed class PotChestFarm
 
     // ---- After the buff ends ---------------------------------------------------
 
+    internal static bool AwaitingSpawn(PotReveal? own, uint zone, DateTimeOffset start,
+        DateTimeOffset lost, DateTimeOffset now) =>
+        now - lost < RevealSpawnGrace ||
+        (own != null && own.Territory == zone && own.At >= start && own.At <= now &&
+         now - own.At < RevealPhaseTimeout && now - lost < PostBuffGrace);
+
     private bool TryFinishRevealAfterBuff(VNavmesh vnav, DateTimeOffset now)
     {
         buffLostAt ??= now;
@@ -1007,7 +1014,11 @@ public sealed class PotChestFarm
         {
             if (!holdingAfterBuffLoss || !hasOpenedChest)
             {
-                return now - buffLostAt.Value < RevealSpawnGrace;
+                if (AwaitingSpawn(hints.OwnReveal, TerritoryId, startedAt, buffLostAt.Value, now))
+                    return true;
+                if (hints.OwnReveal is { } own && own.At >= startedAt && own.Territory == TerritoryId)
+                    Svc.Log.Info($"[Pots] Reveal timeout: fate={FateId}, origin={own.Origin}, valid={reveals.Count}, failed={failedChests.Count}, elapsed={(now - own.At).TotalSeconds:F1}s.");
+                return false;
             }
 
             // Opening the coffer consumes the buff. A second chance gives it

@@ -25,6 +25,10 @@ internal sealed class PotPadRoute
     internal static bool SuspectHeight(Vector3 p) =>
         p == new Vector3(-184f, 53.15f, 91f) || p == new Vector3(-172.6f, 53.15f, 103.2f);
 
+    // Ordinary pads need the normal route retry budget even if a local mesh query misses.
+    internal static bool RequiresProjection(bool smart, bool live, Vector3 seed) =>
+        smart && !live && SuspectHeight(seed);
+
     internal static bool Near(Vector3 seed, Vector3? hit, float radius, float height) =>
         hit is { } point && Math.Abs(point.Y - seed.Y) <= height &&
         Vector2.DistanceSquared(new(seed.X, seed.Z), new(point.X, point.Z)) <= radius * radius;
