@@ -198,7 +198,15 @@ public sealed class PotChestFarm
 
     public string? FinishReason { get; private set; }
 
-    public bool HasOpenedChest => hasOpenedChest;
+    private readonly PotReceipts receipts = new();
+    public bool HasOpenedChest => receipts.Count > 0;
+
+    private void RecordOpened(ulong id)
+    {
+        if (!receipts.Accept(id, interactAttempted && openTargetId == id)) return;
+        module.CountPot(DateTimeOffset.UtcNow, true, "coffer opened", receipts.Count == 2);
+        Svc.Log.Debug($"[Pots] Confirmed coffer #{receipts.Count}, object={id}.");
+    }
 
     public int RemainingCandidates => Phase == PotChestFarmPhase.BlindSweep ? blindChests.Count : candidates.Count;
 
@@ -1182,6 +1190,7 @@ public sealed class PotChestFarm
 
     private void MarkOpened(IGameObject obj)
     {
+        RecordOpened(obj.GameObjectId);
         openedObjects.Add(obj.GameObjectId);
         openedPositions.Add(obj.Position);
     }
@@ -1194,6 +1203,7 @@ public sealed class PotChestFarm
         }
         else if (openTargetId is { } id)
         {
+            RecordOpened(id);
             openedObjects.Add(id);
             openedPositions.Add(openPosition);
         }

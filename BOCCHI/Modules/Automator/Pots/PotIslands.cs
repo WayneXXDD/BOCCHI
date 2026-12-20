@@ -20,6 +20,7 @@ internal sealed class PotIslands
     private uint enteredTerritory;
     private DateTimeOffset leftAt, due, expires, cooldown;
     private int attempts;
+    private bool returnedSame;
     private bool armed;
     public PotIsland Current { get; private set; }
     public bool Ready => armed && Current.Valid;
@@ -30,6 +31,7 @@ internal sealed class PotIslands
     public void Cancel()
     {
         armed = false;
+        returnedSame = false;
         attempts = 0;
         departed = default;
         sawOutside = false;
@@ -126,6 +128,7 @@ internal sealed class PotIslands
         // transfers need this additional exit / entry confirmation.
         if (!Current.Valid || (attempts > 0 && enteredTerritory != Current.Territory)) return null;
         var same = departed == Current;
+        returnedSame = attempts > 0 && same;
         departed = default;
         sawOutside = false;
         enteredTerritory = 0;
@@ -156,7 +159,7 @@ internal sealed class PotIslands
             return 0;
         }
         if (now < due) return 0;
-        if (cfg.PotAlternate && (Current.Territory == ZoneData.SOUTHHORN || attempts >= 2))
+        if (cfg.PotAlternate && (Current.Territory == ZoneData.SOUTHHORN || returnedSame || attempts >= 2))
             return Current.Territory == ZoneData.NORTHHORN ? ZoneData.SOUTHHORN : ZoneData.NORTHHORN;
         return Current.Territory;
     }

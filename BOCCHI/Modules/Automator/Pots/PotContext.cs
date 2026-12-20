@@ -16,7 +16,12 @@ public readonly record struct PotContext(
 {
     public bool HasStartableLivePot => StartableLivePot != null;
 
-    public static PotContext Capture(AutomatorModule module)
+    internal static long ReturnDelay(int seconds) => Math.Clamp(seconds, 10, 600) * 1000L;
+
+    internal static bool Late(bool enabled, bool committed, long remaining, int progress)
+        => enabled && !committed && (remaining is >= 10 and < 60 || progress is >= 90 and <= 100);
+
+    public static PotContext Capture(AutomatorModule module, bool departure = false)
     {
         var config = module.Config;
         var now = DateTimeOffset.UtcNow;
@@ -33,7 +38,12 @@ public readonly record struct PotContext(
             var remaining = liveFate.TimeRemaining;
             if (remaining < 10 || !PotTimingPolicy.ShouldSkipLivePot(config.MinPotFateMinutesRemaining, remaining))
             {
-                startable = livePot;
+                var filter = departure && config.PotSkipLate && module.RunMode != AutomatorRunMode.Completionist &&
+                             config.ShouldFarmPotChests;
+                if (!filter || !Late(filter, module.automator.Activity?.data.Id == livePot, remaining, liveFate.Progress) ||
+                    (Svc.Objects.LocalPlayer is { } player &&
+                     PotTreasureFilter.Distance2D(player.Position, liveFate.Position) <= liveFate.Radius))
+                    startable = livePot;
             }
         }
 

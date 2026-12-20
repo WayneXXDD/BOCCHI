@@ -10,10 +10,25 @@ internal sealed class PotDefense
     internal const float Lifetime = 0.25f;
     private long nextCheck, nextRequest, nextRegular;
     private bool warned;
+    private uint regular;
+    private long regularDeadline, emergencyDeadline;
+
+    internal static uint Expected(uint action) => action switch
+    {
+        Guardian => 3829, Sentinel => 74, Rampart => 1191, Hallowed => 82, _ => 0
+    };
+
+    internal static bool? Result(long now, long deadline, bool seen)
+        => seen ? true : now >= deadline ? false : null;
+
+    private static void Report(uint action, bool seen)
+        => Svc.Log.Debug($"[Pots] Defense {action}: {(seen ? "status confirmed" : "status unconfirmed (timeout)")}");
 
     internal void Reset()
     {
         nextCheck = nextRequest = nextRegular = 0;
+        regular = 0;
+        regularDeadline = emergencyDeadline = 0;
         warned = false;
     }
 
@@ -36,7 +51,12 @@ internal sealed class PotDefense
     {
         nextRequest = now + 400;
         nextRegular = now + 1200;
-        if (action == Hallowed) nextRegular = now + 2000;
+        if (action == Hallowed) emergencyDeadline = nextRegular = now + 2000;
+        else
+        {
+            regular = action;
+            regularDeadline = nextRegular;
+        }
     }
 
     internal uint Choose(long now, AutomatorConfig cfg, uint hp, uint max,
@@ -44,7 +64,7 @@ internal sealed class PotDefense
     {
         if (!cfg.PotDefense || !cfg.DirectRsrControl || !cfg.FarmPotChests ||
             now < nextRequest || hp == 0 || max == 0 || hp > max) return 0;
-        if (hallowedReady && Below(hp, max, cfg.PotHallowed)) return Hallowed;
+        if (emergencyDeadline == 0 && hallowedReady && Below(hp, max, cfg.PotHallowed)) return Hallowed;
         if (now < nextRegular || protectedNow) return 0;
         if (strong != 0 && Below(hp, max, cfg.PotGuardian)) return strong;
         return rampartReady && Below(hp, max, cfg.PotRampart) ? Rampart : 0;
@@ -56,23 +76,40 @@ internal sealed class PotDefense
     internal unsafe void Update(AutomatorConfig cfg)
     {
         var now = Environment.TickCount64;
-        if (!Poll(now) || now < nextRequest) return;
+        if (!Poll(now)) return;
         try
         {
             var player = Svc.Objects.LocalPlayer;
             if (player == null || !Eligible(cfg, player.ClassJob.RowId, player.IsDead)) return;
             var hp = player.CurrentHp;
             var max = player.MaxHp;
-            if (hp == 0 || max == 0 || !Below(hp, max, Math.Max(cfg.PotRampart, Math.Max(cfg.PotGuardian, cfg.PotHallowed)))) return;
+            if (hp == 0 || max == 0) return;
+            var low = Below(hp, max, Math.Max(cfg.PotRampart, Math.Max(cfg.PotGuardian, cfg.PotHallowed)));
+            if (regular == 0 && emergencyDeadline == 0 && (!low || now < nextRequest)) return;
+            var expected = Expected(regular);
+            var seen = false;
+            var invulnerable = false;
 
             var protectedNow = false;
             foreach (var status in player.StatusList)
             {
-                if (status.StatusId == 82) return;
+                seen |= status.StatusId == expected;
+                invulnerable |= status.StatusId == Expected(Hallowed);
                 if (BlocksRegular(status.StatusId))
                     protectedNow = true;
             }
 
+            if (regular != 0 && Result(now, regularDeadline, seen) is bool confirmed)
+            {
+                Report(regular, confirmed);
+                regular = 0;
+            }
+            if (emergencyDeadline != 0 && Result(now, emergencyDeadline, invulnerable) is bool activeEffect)
+            {
+                Report(Hallowed, activeEffect);
+                emergencyDeadline = 0;
+            }
+            if (!low || invulnerable || now < nextRequest || emergencyDeadline != 0) return;
             if ((protectedNow || now < nextRegular) && !Below(hp, max, cfg.PotHallowed)) return;
             var manager = ActionManager.Instance();
             if (manager == null || manager->AnimationLock > 0 || manager->ActionQueued) return;

@@ -7,9 +7,23 @@ using System.Threading.Tasks;
 
 namespace BOCCHI.Modules.Automator.Pots;
 
+internal sealed class PotReceipts
+{
+    private ulong first;
+    internal int Count { get; private set; }
+
+    internal bool Accept(ulong id, bool interacted)
+    {
+        if (!interacted || id == 0 || id == first || Count >= 2) return false;
+        if (Count++ == 0) first = id;
+        return true;
+    }
+}
+
 internal sealed class PotDay
 {
     public int Opened { get; set; }
+    public int Bonus { get; set; }
     public int Failed { get; set; }
     public int Same { get; set; }
     public int Different { get; set; }
@@ -87,10 +101,10 @@ internal sealed class PotJournal
         if (++unsaved >= 60) Save();
     }
 
-    public void Finish(DateTimeOffset now, bool opened, string reason)
+    public void Finish(DateTimeOffset now, bool opened, string reason, bool bonus = false)
     {
         SelectDay(now.LocalDateTime);
-        if (opened) { Today.Opened++; Total++; }
+        if (opened) { Today.Opened++; Total++; if (bonus) Today.Bonus++; }
         else
         {
             Today.Failed++;

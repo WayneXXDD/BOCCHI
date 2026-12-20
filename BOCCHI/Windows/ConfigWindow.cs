@@ -350,6 +350,8 @@ public class ConfigWindow(Plugin primaryPlugin, Config config) : OcelotConfigWin
                 ImGui.TextUnformatted($"Cooldown: {Math.Ceiling(remaining.TotalSeconds)} s");
             ImGui.Unindent();
         }
+        DrawInt(module, cfg, nameof(cfg.PotReturnSeconds), 10, 600, disabled || !cfg.ShouldAutoReturnAfterDeath);
+        DrawBoolean(module, cfg, nameof(cfg.PotSkipLate), disabled);
         DrawBoolean(module, cfg, nameof(cfg.PotSmartAvoidance), disabled);
         DrawBoolean(module, cfg, nameof(cfg.PotRecoveryBoost), disabled);
         DrawBoolean(module, cfg, nameof(cfg.PotStatistics), disabled);
@@ -363,12 +365,14 @@ public class ConfigWindow(Plugin primaryPlugin, Config config) : OcelotConfigWin
         var until = cycle.PredictedNextSpawnAt - DateTimeOffset.UtcNow;
         if (cycle.HasPredictedNextPot && until > TimeSpan.Zero)
             next += $" ({(int)until.TotalMinutes:D2}:{until.Seconds:D2})";
-        var finished = today.Opened + today.Failed;
-        var percent = finished > 0 ? $"{100d * today.Opened / finished:F1}%" : "--";
+        var wins = today.Opened - today.Bonus;
+        var finished = wins + today.Failed;
+        var percent = finished > 0 ? $"{100d * wins / finished:F1}%" : "--";
         ImGui.TextUnformatted($"Island: {(id.Valid ? $"{id.Territory} / {id.Server}" : "--")}    ETA: {next}");
         ImGui.TextUnformatted($"{module.T("config.pot_today.label")}  {today.Opened} / {today.Failed}  ({percent})");
+        ImGui.TextUnformatted($"{module.T("config.pot_bonus_count.label")}  {today.Bonus}");
         if (journal.Yesterday is { } yesterday)
-            ImGui.TextUnformatted($"{module.T("config.pot_yesterday.label")}  {yesterday.Opened} / {yesterday.Failed}");
+            ImGui.TextUnformatted($"{module.T("config.pot_yesterday.label")}  {yesterday.Opened} / {yesterday.Failed}    {module.T("config.pot_bonus_count.label")}  {yesterday.Bonus}");
         ImGui.TextUnformatted($"{module.T("config.pot_moves.label")}  {today.Same + today.Different} / {today.Same} / {today.Different}");
         if (today.Failed > 0) ImGui.TextWrapped(today.LastFailure);
         var goal = cfg.PotGoal;

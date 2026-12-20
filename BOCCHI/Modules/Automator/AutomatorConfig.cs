@@ -1021,4 +1021,6 @@ public class AutomatorConfig : ModuleConfig
     [IntRange(0, 100000)] public int PotGoal { get; set; } = 1950;
     [IntRange(1, 24)] public int PotHours { get; set; } = 15;
     [Checkbox] public bool PotSmartAvoidance { get; set; } = true;
+    [IntRange(10, 600)] public int PotReturnSeconds { get; set; } = 60;
+    [Checkbox] public bool PotSkipLate { get; set; } = true;
 }

@@ -652,7 +652,7 @@ public class Automator
         }
 
         var liveFateIds = Svc.Fates.Select(fate => (uint)fate.FateId).ToHashSet();
-        var pots = PotContext.Capture(module);
+        var pots = PotContext.Capture(module, departure: true);
         var completionist = module.RunMode == AutomatorRunMode.Completionist;
         // A live pot beats every other FATE.
         if (pots.StartableLivePot is { } livePot
@@ -996,7 +996,7 @@ public class Automator
 
         var reason = PotFarm.FinishReason ?? "finished";
         var now = DateTimeOffset.UtcNow;
-        module.CountPot(now, PotFarm.HasOpenedChest, reason);
+        if (!PotFarm.HasOpenedChest) module.CountPot(now, false, reason);
         if (PotFarm.HasOpenedChest && module.SmartPots)
             module.Islands.Opened(now);
         PotFarm = null;
@@ -1149,7 +1149,7 @@ public class Automator
             return false;
         }
 
-        var pots = PotContext.Capture(module);
+        var pots = PotContext.Capture(module, departure: true);
         module.TryGetModule<FatesModule>(out var fates);
         // Only yield to a pot FindFate can actually pick, or this would loop.
         if (pots.StartableLivePot is { } livePot

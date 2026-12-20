@@ -51,6 +51,7 @@ public class AutomatorModule : Module
 
     private bool deathMovementProvidersStopped;
 
+    private long? potDeathDelay;
     private bool deathReturnPending;
 
     private long deathReturnConfirmationDeadlineMs;
@@ -87,11 +88,11 @@ public class AutomatorModule : Module
         journalLoaded = true;
     }
 
-    internal void CountPot(DateTimeOffset now, bool opened, string reason)
+    internal void CountPot(DateTimeOffset now, bool opened, string reason, bool bonus = false)
     {
         if (!Config.PotStatistics) return;
         LoadJournal();
-        Journal.Finish(now, opened, reason);
+        Journal.Finish(now, opened, reason, bonus);
     }
 
     private void UpdatePotIsland()
@@ -589,11 +590,15 @@ public class AutomatorModule : Module
                        && runState.CanRunWork
                        && Config.ShouldAutoReturnAfterDeath
                        && BOCCHI.Data.ZoneData.IsInOccultCrescent();
+        // Refresh destroys PotFarm, so snapshot the delay only at the start of this death.
+        if (eligible && Player.IsDead && !deathAutomationStopped && automator.PotFarm != null)
+            potDeathDelay = PotContext.ReturnDelay(Config.PotReturnSeconds);
+        var delay = potDeathDelay ?? DeathReturnPolicy.GetTimeoutMs(Config.DeathReturnMinutes);
         var decision = deathReturnTracker.Update(
             eligible,
             Player.IsDead,
             nowMs,
-            DeathReturnPolicy.GetTimeoutMs(Config.DeathReturnMinutes),
+            delay,
             DeathReturnRetryMs);
 
         if (decision == DeathReturnDecision.Reset)
@@ -624,7 +629,7 @@ public class AutomatorModule : Module
                 var accepted = BocchiActions.Return.TryCast();
                 BOCCHI.Chains.ReturnRequestLedger.RecordRequest(nowMs);
                 Svc.Log.Info(
-                    $"Player remained dead for {Config.DeathReturnMinutes} minute(s); Return accepted={accepted}.");
+                    $"Player remained dead for {delay / 1000} second(s); Return accepted={accepted}.");
             }
             catch (Exception exception)
             {
@@ -661,6 +666,7 @@ public class AutomatorModule : Module
 
     private void ResetDeathReturn()
     {
+        potDeathDelay = null;
         deathReturnTracker.Reset();
         deathAutomationStopped = false;
         deathStopDrainAttempts = 0;

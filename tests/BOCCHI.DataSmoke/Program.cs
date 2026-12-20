@@ -241,7 +241,7 @@ static void RunPotIslandTests()
 {
     var cfg = Newtonsoft.Json.JsonConvert.DeserializeObject<AutomatorConfig>("{}") ?? throw new InvalidOperationException();
     Assert(!cfg.PotRotation && !cfg.PotAlternate && cfg.PotWait == 10 && cfg.PotRetries == 3 &&
-        cfg.PotStatistics && cfg.PotGoal == 1950 && cfg.PotHours == 15, "Legacy pot settings");
+        cfg.PotReturnSeconds == 60 && cfg.PotSkipLate && cfg.PotStatistics && cfg.PotGoal == 1950 && cfg.PotHours == 15, "Legacy pot settings");
     cfg.PotRotation = true;
     cfg.PotAlternate = true;
     var t = new DateTimeOffset(2026, 12, 17, 9, 0, 0, TimeSpan.Zero);
@@ -275,6 +275,12 @@ static void RunPotIslandTests()
     var when = t.AddMinutes(3).AddSeconds(5);
     for (var i = 0; i < 3; ++i)
     {
+        if (i == 1)
+        {
+            Assert(islands.Target(when, cfg, false) == south, "Confirmed same island allows early alternate");
+            cfg.PotAlternate = false;
+        }
+        else cfg.PotAlternate = true;
         var destination = islands.Target(when, cfg, false);
         Assert(destination == (i < 2 ? north : south), "Attempt budget and alternating");
         var sm = new InstanceRotationStateMachine();
@@ -427,6 +433,20 @@ static void RunPotIslandTests()
         reload.Tick(t.AddDays(1), false);
         Assert(reload.Yesterday is { Opened: 1, Failed: 1, Same: 1, Different: 1 } &&
             reload.Today.Opened == 0 && reload.Total == 1 && reload.Rate == 1, "Daily rollover and reload");
+        var receipts = new PotReceipts();
+        Assert(!receipts.Accept(123, false) && receipts.Accept(123, true) && !receipts.Accept(123, true), "Own coffer once");
+        reload.Finish(t.AddDays(1), true, "first");
+        reload.Flush();
+        var interrupted = new PotJournal();
+        interrupted.Load(file);
+        Assert(interrupted.Total == 2, "First coffer saved even on interrupted hunt");
+        Assert(receipts.Accept(234, true) && !receipts.Accept(345, true), "Distinct second only");
+        reload.Finish(t.AddDays(1), true, "second", true);
+        reload.Flush();
+        var both = new PotJournal();
+        both.Load(file);
+        both.Tick(t.AddDays(1), false);
+        Assert(both.Today is { Opened: 2, Bonus: 1 } && both.Total == 3, "Both coffers persisted");
         File.WriteAllText(file, "invalid");
         var broken = new PotJournal();
         broken.Load(file);
@@ -2650,6 +2670,24 @@ Assert(typeof(CriticalEncounterSnapshot).GetProperties().All(property =>
     RunPotIslandTests();
     var c = Newtonsoft.Json.JsonConvert.DeserializeObject<AutomatorConfig>(
         """{"DirectRsrControl":true,"FarmPotChests":true}""") ?? throw new InvalidOperationException();
+    Assert(PotContext.ReturnDelay(-1) == 10000 && PotContext.ReturnDelay(60) == 60000 &&
+        PotContext.ReturnDelay(999) == 600000, "Hunt delay bounds");
+    var death = new DeathReturnTracker();
+    foreach (var delay in new[] { PotContext.ReturnDelay(60), DeathReturnPolicy.GetTimeoutMs(10) })
+    {
+        Assert(death.Update(true, true, 0, delay, 10000) == DeathReturnDecision.Wait &&
+            death.Update(true, true, delay - 1, delay, 10000) == DeathReturnDecision.Wait &&
+            death.Update(true, true, delay, delay, 10000) == DeathReturnDecision.Trigger &&
+            death.Update(true, false, delay + 1, delay, 10000) == DeathReturnDecision.Reset, "Death boundary and resurrection");
+    }
+    for (var s = 0; s <= 120; s++)
+    for (var progress = 0; progress <= 100; progress++)
+        Assert(PotContext.Late(true, false, s, progress) == (progress >= 90 || (s >= 10 && s < 60)) &&
+            !PotContext.Late(false, false, s, progress) && !PotContext.Late(true, true, s, progress), "New trips only");
+    Assert(PotDefense.Expected(30) == 82 && PotDefense.Expected(7531) == 1191 &&
+        PotDefense.Expected(36920) == 3829 && PotDefense.Expected(17) == 74 &&
+        PotDefense.Result(1199,1200,false) == null && PotDefense.Result(1200,1200,false) == false &&
+        PotDefense.Result(1100,1200,true) == true, "Status confirmation vs timeout");
     var d = new PotDefense();
     uint Pick(uint hp, long t = 0, bool covered = false, bool inv = true, uint strong = PotDefense.Guardian,
         bool basic = true, uint max = 100) => d.Choose(t, c, hp, max, covered, inv, strong, basic);
@@ -2678,6 +2716,8 @@ Assert(typeof(CriticalEncounterSnapshot).GetProperties().All(property =>
            Pick(20, inv: false, strong: 0, basic: false) == 0, "cooldowns and overlap");
     d.Submitted(100, 7531);
     Assert(Pick(20, 499) == 0 && Pick(20, 500) == 30 && Pick(40, 1299) == 0 && Pick(40, 1300) == 36920, "retry delay");
+    d.Submitted(500, 30);
+    Assert(Pick(20, 1000) == 0, "No duplicate emergency while awaiting effect");
     d.Reset();
     Assert(Pick(20) == 30 && Enumerable.Range(0, 1000).Count(t => d.Poll(t)) == 10, "reset and throttle");
     c.PotRampart = 45;
