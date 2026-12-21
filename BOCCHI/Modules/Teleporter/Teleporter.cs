@@ -163,6 +163,10 @@ public class Teleporter(TeleporterModule module)
 
         if (automator.IsEnabled)
         {
+            // Leaving a coincidental FATE must not preempt pot staging or the coffer hunt.
+            if (BOCCHI.Modules.Automator.Pots.PotHuntPolicy.ProtectFromReturn(
+                    automator.Config.ShouldFarmPotChests, automator.automator.IsPotWorkActive))
+                return;
             if (PostActivityReturnPolicy.ShouldQueue(
                     EventType.Fate,
                     module.Config.ReturnAfterFate,

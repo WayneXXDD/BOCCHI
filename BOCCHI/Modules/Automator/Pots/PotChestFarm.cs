@@ -199,6 +199,7 @@ public sealed class PotChestFarm
     public string? FinishReason { get; private set; }
 
     private readonly PotReceipts receipts = new();
+    internal bool MissedReward { get; private set; }
     public bool HasOpenedChest => receipts.Count > 0;
 
     private void RecordOpened(ulong id)
@@ -472,6 +473,7 @@ public sealed class PotChestFarm
         }
         if (ZoneData.IsOccultCrescentTerritory(TerritoryId))
             Svc.Log.Info($"[Pots] Reward status {CacheMeStatusId} absent after {elapsed.TotalSeconds:F1}s, fate={FateId}, grace={graceForFate}.");
+        MissedReward = true;
         Finish(vnav, "no Cache Me If You Can after the pot");
     }
 
@@ -600,13 +602,15 @@ public sealed class PotChestFarm
         if (staticPad ? !PotPadRoute.Arrived(player.Position, pathTarget) : distance > PotApproach.Reach)
         {
             settledAt = null;
-            if (ExhaustedPaths(vnav, pathTarget, distance, now, staticPad))
+            if (ExhaustedPaths(vnav, pathTarget, distance, now, staticPad,
+                    bonusPad: onRerollPool && liveNearTarget == null))
             {
                 SkipCandidate(vnav, "could not reach the pad");
                 return;
             }
 
-            if (!bonusCheck.Pending) MoveTo(vnav, pathTarget, now, staticPad: staticPad);
+            if (!bonusCheck.Pending && candidates.Peek() == target)
+                MoveTo(vnav, pathTarget, now, staticPad: staticPad);
             return;
         }
 
@@ -750,7 +754,7 @@ public sealed class PotChestFarm
         var distance = PotTreasureFilter.Distance2D(player.Position, destination);
         if (result == PadResult.Skip || (staticPad ? !PotPadRoute.Arrived(player.Position, destination) : distance > PotApproach.Reach))
         {
-            if (result == PadResult.Skip || ExhaustedPaths(vnav, destination, distance, now, staticPad))
+            if (result == PadResult.Skip || ExhaustedPaths(vnav, destination, distance, now, staticPad, bonusPad: onRerollPool))
             {
                 if (result == PadResult.Skip) StopMoving(vnav);
                 Svc.Log.Info($"[Pots] Skipping blind pad {pad}: could not reach it.");
@@ -759,7 +763,7 @@ public sealed class PotChestFarm
                 return;
             }
 
-            MoveTo(vnav, destination, now, staticPad: staticPad);
+            if (blindChests.Peek() == pad) MoveTo(vnav, destination, now, staticPad: staticPad);
             return;
         }
 
@@ -776,6 +780,7 @@ public sealed class PotChestFarm
 
     private PotCompass compass = new();
     private readonly BonusCompassCheck bonusCheck = new();
+    private BonusDetour? bonusDetour;
 
     private bool CheckBonusDirection(DateTimeOffset now, Vector3 position)
     {
@@ -1646,7 +1651,7 @@ public sealed class PotChestFarm
         return retry;
     }
 
-    private bool ExhaustedPaths(VNavmesh vnav, Vector3 target, float distance, DateTimeOffset now, bool staticPad = false)
+    private bool ExhaustedPaths(VNavmesh vnav, Vector3 target, float distance, DateTimeOffset now, bool staticPad = false, bool bonusPad = false)
     {
         if (smart)
         {
@@ -1671,10 +1676,24 @@ public sealed class PotChestFarm
             if (smart)
             {
                 var retry = RetrySmart(true);
-                if (retry && onRerollPool && module.Config.PotRecoveryBoost && !openTargetId.HasValue &&
-                    Phase == PotChestFarmPhase.SearchingCandidates && steering.Attempts == 2 &&
-                    Svc.Objects.LocalPlayer is { } local && bonusCheck.Recheck(now, local.Position))
-                    settledAt = null;
+                if (retry && bonusPad && module.Config.PotRecoveryBoost && !openTargetId.HasValue &&
+                    Phase is PotChestFarmPhase.SearchingCandidates or PotChestFarmPhase.BlindSweep &&
+                    Svc.Objects.LocalPlayer is { } local)
+                {
+                    if (Phase == PotChestFarmPhase.SearchingCandidates && steering.Attempts == 2 && bonusCheck.Recheck(now, local.Position))
+                        settledAt = null;
+                    if (steering.Attempts == 3 && (bonusDetour ??= new BonusDetour()).Redirect(
+                        Phase == PotChestFarmPhase.BlindSweep ? blindChests : candidates,
+                        local.Position, steering.Attempts, FarmTimeout - (now - startedAt)))
+                    {
+                        steering.Reset();
+                        padRoute.Reset();
+                        settledAt = lastElixirAt = null;
+                        elixirHintOrigin = null;
+                        elixirAttempts = 0;
+                        Svc.Log.Info("[Pots] Bonus route blocked repeatedly; trying another bearing, retaining old pad.");
+                    }
+                }
                 return !retry;
             }
             if (circling || detours.Exhausted(target, now, distance))

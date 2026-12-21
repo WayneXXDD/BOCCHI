@@ -425,7 +425,7 @@ public class Automator
         Activity = FindForkedTowerWait(module, lifestream, vnav);
         if (Activity != null)
         {
-            Svc.Log.Info($"Selected activity: {Activity.GetName()}");
+            RecordSelection(module, Activity);
             return;
         }
 
@@ -463,7 +463,7 @@ public class Automator
         Activity ??= FindPotWait(module, lifestream, vnav);
         if (Activity != null)
         {
-            Svc.Log.Info($"Selected activity: {Activity.GetName()}");
+            RecordSelection(module, Activity);
             return;
         }
 
@@ -944,6 +944,7 @@ public class Automator
 
     private void StartPotChestFarm(AutomatorModule module, uint fateId)
     {
+        module.Attendance.Joined(fateId);
         CancelPostActivityReturn("pot coffer farm");
         ReleasePostActivityCombatDefense("pot coffer farm");
         PotFarm = new PotChestFarm(
@@ -997,10 +998,11 @@ public class Automator
         var reason = PotFarm.FinishReason ?? "finished";
         var now = DateTimeOffset.UtcNow;
         if (!PotFarm.HasOpenedChest) module.CountPot(now, false, reason);
-        if (PotFarm.HasOpenedChest && module.SmartPots)
+        var buffPresent = PotChestFarm.HasCacheMe();
+        if (PotHuntPolicy.EvaluateRotation(module.SmartPots, PotFarm.HasOpenedChest, PotFarm.MissedReward, buffPresent))
             module.Islands.Opened(now);
         PotFarm = null;
-        potFarmBlockedUntilBuffEnds = PotChestFarm.HasCacheMe();
+        potFarmBlockedUntilBuffEnds = buffPresent;
         if (module.PluginConfig.TeleporterConfig.ReturnAfterFate)
         {
             QueuePostActivityReturn($"pot coffer farm ({reason})");
@@ -1186,6 +1188,15 @@ public class Automator
         }
 
         return false;
+    }
+
+    private static void RecordSelection(AutomatorModule module, Activity activity)
+    {
+        if (activity is FateActivity && module.Config.PotStatistics &&
+            module.RunMode != AutomatorRunMode.Completionist && module.Config.ShouldFarmPotChests &&
+            PotZoneData.IsPotFate(activity.data.Id))
+            module.Attendance.Selected(activity.data.Id);
+        Svc.Log.Info($"Selected activity: {activity.GetName()}");
     }
 
     private void ClearActivity()

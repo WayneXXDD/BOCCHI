@@ -427,11 +427,13 @@ static void RunPotIslandTests()
         j.Finish(t.AddHours(1), false, "timeout");
         j.Rotation(t.AddHours(1), true);
         j.Rotation(t.AddHours(1), false);
+        j.RecordMiss(t.AddHours(1), true);
+        j.RecordMiss(t.AddHours(1), false);
         j.Flush();
         var reload = new PotJournal();
         reload.Load(file);
         reload.Tick(t.AddDays(1), false);
-        Assert(reload.Yesterday is { Opened: 1, Failed: 1, Same: 1, Different: 1 } &&
+        Assert(reload.Yesterday is { Opened: 1, Failed: 1, Same: 1, Different: 1, Missed: 1, NotJoined: 1 } &&
             reload.Today.Opened == 0 && reload.Total == 1 && reload.Rate == 1, "Daily rollover and reload");
         var receipts = new PotReceipts();
         Assert(!receipts.Accept(123, false) && receipts.Accept(123, true) && !receipts.Accept(123, true), "Own coffer once");
@@ -3502,6 +3504,7 @@ Assert(PotHintTracker.Classify(10985, out _) == PotLogEventKind.CofferReveal
            !check.Recheck(clock.AddSeconds(360), firstBox), "Missing event fallback and sample budget");
 }
 
+PotRecovery20Checks.Run(Assert);
 var potConfig = new AutomatorConfig();
 Assert(!potConfig.PreferPotFates
        && potConfig.PrepositionToPots

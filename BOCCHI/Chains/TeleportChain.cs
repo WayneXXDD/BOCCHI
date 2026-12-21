@@ -26,6 +26,7 @@ public class TeleportChain(
     // default, on both sides of the zone transition.
     private const int LoadingTimeoutMs = 60_000;
 
+    internal uint PotTravelFate { get; set; }
     public bool Succeeded { get; private set; }
 
     public string? FailureReason { get; private set; }
@@ -337,7 +338,10 @@ public class TeleportChain(
         {
             var destination = aethernet.GetData();
             var range = AethernetData.DISTANCE;
-            if (!destination.IsPlayerWithinLandingRange(range))
+            if (!destination.IsPlayerWithinLandingRange(range) &&
+                !(PotTravelFate != 0 && Modules.Automator.Pots.PotHuntPolicy.AllowLanding(
+                    !IsStopped(), PotTravelFate, Svc.ClientState.TerritoryType, aethernet,
+                    sawLoading, Player.Position, destination.Destination)))
             {
                 FailureReason =
                     $"Teleport completed outside destination landing point {aethernet} " +

@@ -75,6 +75,43 @@ public class AutomatorModule : Module
     public readonly PotCycleTracker potCycles = new();
     internal readonly PotIslands Islands = new();
     internal readonly PotJournal Journal = new();
+    internal readonly PotAttendance Attendance = new();
+
+    private void TrackPotAttendance()
+    {
+        var zone = Svc.ClientState.TerritoryType;
+        if (!Config.PotStatistics || !runState.CanRunWork || !Config.ShouldFarmPotChests ||
+            RunMode == AutomatorRunMode.Completionist || IsIndependentNavigationRunning ||
+            !BOCCHI.Data.ZoneData.IsOccultCrescentTerritory(zone) || Svc.Objects.LocalPlayer == null ||
+            Svc.Condition[ConditionFlag.BetweenAreas] || Svc.Condition[ConditionFlag.BetweenAreas51])
+        {
+            Attendance.Reset();
+            return;
+        }
+
+        var live = potCycles.Get(zone).CurrentActivePotFateId;
+        if (live != 0 && ((automator.Activity is { } work && work is not PotWaitActivity &&
+            (work is not FateActivity || work.data.Id != live)) ||
+            (automator.PotFarm is { } hunt && hunt.FateId != live)))
+        {
+            Attendance.Reset();
+            return;
+        }
+        if (live != 0 && RunMode != AutomatorRunMode.PotsAndTreasure &&
+            (!Config.ShouldDoFates || !PotContext.IsPotWanted(Config, live)))
+        {
+            Attendance.Reset();
+            return;
+        }
+        var activity = automator.Activity as FateActivity;
+        var now = DateTimeOffset.UtcNow;
+        var missed = Attendance.Observe(now, live, activity?.data.Id ?? 0,
+            activity?.HasParticipated == true, out var selected);
+        if (automator.PotFarm is { } farm) Attendance.Joined(farm.FateId);
+        if (missed == 0 || automator.PotFarm?.FateId == missed || PotChestFarm.HasCacheMe()) return;
+        Journal.RecordMiss(now, selected);
+        Svc.Log.Info($"[Pots] Missed live FATE {missed}, selected={selected}, no participation confirmed.");
+    }
     internal bool SmartPots => Config.PotRotation && Config.ShouldAutoRotateInstance &&
         Config.ShouldFarmPotChests && (RunMode == AutomatorRunMode.PotsAndTreasure ||
         (RunMode == AutomatorRunMode.Full && Config.ShouldPreferPotFates));
@@ -249,6 +286,7 @@ public class AutomatorModule : Module
             nextPotCycleUpdateAt = tick + 500;
             UpdatePotIsland();
             PotContext.UpdateCycles(this);
+            TrackPotAttendance();
             if (Islands.Current.Valid)
                 Islands.Observe(potCycles.Get(Islands.Current.Territory), DateTimeOffset.UtcNow);
             UpdateForkedTowerEntry();
@@ -335,6 +373,7 @@ public class AutomatorModule : Module
 
     public override void OnTerritoryChanged(uint id)
     {
+        Attendance.Reset();
         Islands.TerritoryChanged(potCycles, id);
         acceptIslandAfter = DateTimeOffset.UtcNow.AddSeconds(3);
         directRsr.Update(false, Environment.TickCount64);

@@ -371,6 +371,7 @@ public class ConfigWindow(Plugin primaryPlugin, Config config) : OcelotConfigWin
         ImGui.TextUnformatted($"Island: {(id.Valid ? $"{id.Territory} / {id.Server}" : "--")}    ETA: {next}");
         ImGui.TextUnformatted($"{module.T("config.pot_today.label")}  {today.Opened} / {today.Failed}  ({percent})");
         ImGui.TextUnformatted($"{module.T("config.pot_bonus_count.label")}  {today.Bonus}");
+        ImGui.TextUnformatted($"{module.T("config.pot_missed.label")}  {today.Missed} / {today.NotJoined}");
         if (journal.Yesterday is { } yesterday)
             ImGui.TextUnformatted($"{module.T("config.pot_yesterday.label")}  {yesterday.Opened} / {yesterday.Failed}    {module.T("config.pot_bonus_count.label")}  {yesterday.Bonus}");
         ImGui.TextUnformatted($"{module.T("config.pot_moves.label")}  {today.Same + today.Different} / {today.Same} / {today.Different}");

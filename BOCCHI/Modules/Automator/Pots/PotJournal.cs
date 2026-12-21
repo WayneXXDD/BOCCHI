@@ -25,6 +25,8 @@ internal sealed class PotDay
     public int Opened { get; set; }
     public int Bonus { get; set; }
     public int Failed { get; set; }
+    public int Missed { get; set; }
+    public int NotJoined { get; set; }
     public int Same { get; set; }
     public int Different { get; set; }
     public int Seconds { get; set; }
@@ -110,6 +112,15 @@ internal sealed class PotJournal
             Today.Failed++;
             Today.LastFailure = now.LocalDateTime.ToString("HH:mm") + " " + reason;
         }
+        dirty = true;
+        Save();
+    }
+
+    internal void RecordMiss(DateTimeOffset now, bool selected)
+    {
+        SelectDay(now.LocalDateTime);
+        if (selected) Today.NotJoined++;
+        else Today.Missed++;
         dirty = true;
         Save();
     }

@@ -246,6 +246,7 @@ public abstract class Activity : IDisposable
                         plan.SourceAethernet,
                         mountAfterTeleport: false,
                         stopCheck: ShouldStopNestedWork);
+                    teleport.PotTravelFate = PotTravelFate;
                     chain
                         .ConditionalThen(_ => ShouldContinueNavigation(states), returnChain)
                         .ConditionalThen(_ => ShouldContinueNavigation(states), _ => LogReturnFailure(returnChain, plan))
@@ -270,6 +271,7 @@ public abstract class Activity : IDisposable
                         plan.SourceAethernet,
                         mountAfterTeleport: false,
                         stopCheck: ShouldStopNestedWork);
+                    teleport.PotTravelFate = PotTravelFate;
                     chain
                         .ConditionalThen(
                             _ => ShouldContinueNavigation(states) && ShouldMountToPathfindTo(sourcePosition),
@@ -310,6 +312,10 @@ public abstract class Activity : IDisposable
             $"Stopping navigation because Return did not complete for {plan.Type}; " +
             $"reason={returnChain.FailureReason ?? "return chain timed out or was aborted"}");
     }
+
+    private uint PotTravelFate =>
+        (this is Pots.PotWaitActivity || this is FateActivity && Pots.PotZoneData.IsPotFate(data.Id)) &&
+        module.RunMode != AutomatorRunMode.Completionist && module.Config.ShouldFarmPotChests ? data.Id : 0;
 
     private static void LogTeleportFailure(TeleportChain teleport, NavigationPlan plan)
     {
