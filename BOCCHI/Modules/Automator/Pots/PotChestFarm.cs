@@ -581,6 +581,9 @@ public sealed class PotChestFarm
         var target = candidates.Peek();
         var liveNearTarget = FindUnopenedRevealNear(target, ChestSearchRadius, allowUntargetableWithin: ChestSearchRadius)
                              ?? FindChestNear(target);
+        if (liveNearTarget != null || (bonusCheck.Pending && PotPadRoute.Arrived(player.Position, target)))
+            bonusCheck.End();
+        else if (CheckBonusDirection(now, player.Position)) return;
         var pathTarget = liveNearTarget?.Position ?? target;
         var staticPad = PotPadRoute.RequiresProjection(smart, liveNearTarget != null, target);
         if (staticPad)
@@ -603,7 +606,7 @@ public sealed class PotChestFarm
                 return;
             }
 
-            MoveTo(vnav, pathTarget, now, staticPad: staticPad);
+            if (!bonusCheck.Pending) MoveTo(vnav, pathTarget, now, staticPad: staticPad);
             return;
         }
 
@@ -772,10 +775,41 @@ public sealed class PotChestFarm
     // ---- Hint narrowing and pools --------------------------------------------
 
     private PotCompass compass = new();
+    private readonly BonusCompassCheck bonusCheck = new();
+
+    private bool CheckBonusDirection(DateTimeOffset now, Vector3 position)
+    {
+        if (!bonusCheck.Pending) return false;
+        if (!module.Config.PotRecoveryBoost || !onRerollPool ||
+            hintsApplied >= MaxHintReadings || FarmTimeout - (now - startedAt) <= TimeSpan.FromSeconds(12))
+        {
+            bonusCheck.End();
+            return false;
+        }
+
+        var action = bonusCheck.Step(now);
+        if (action == BonusCompassCheck.Action.Resume)
+        {
+            if (bonusCheck.Submitted) elixirHintOrigin = null;
+            Svc.Log.Debug("[Pots] Bonus compass unavailable; continuing existing candidates.");
+            return false;
+        }
+        if (action == BonusCompassCheck.Action.Wait) return true;
+        if (Player.IsCasting || Player.IsMoving || Automator.IsChainActive ||
+            Svc.Condition[ConditionFlag.InCombat] || !HasElixir()) return true;
+        if (UseElixir(now, bonusProbe: true))
+        {
+            bonusCheck.Sent(position);
+            Svc.Log.Debug("[Pots] Confirming bonus direction before more travel.");
+        }
+        return true;
+    }
 
     private bool TryNarrowByHint(VNavmesh vnav, PotLogEvent evt)
     {
         var from = elixirHintOrigin ?? evt.Origin ?? Svc.Objects.LocalPlayer?.Position ?? Vector3.Zero;
+        var extraReading = bonusCheck.Pending;
+        if (onRerollPool) bonusCheck.Received(from);
         if (pool.Count == 0)
         {
             pool = ActivePool();
@@ -785,6 +819,12 @@ public sealed class PotChestFarm
         var survivors = compass.Select(available, candidates, from, evt.Direction, evt.Distance,
             elixirHintOrigin.HasValue, FarmTimeout - (DateTimeOffset.UtcNow - startedAt),
             point => ProjectProbe(vnav, point));
+        if (extraReading && survivors.Count == 0 && candidates.Count > 0)
+        {
+            elixirHintOrigin = null;
+            Svc.Log.Debug("[Pots] Bonus reading had no matches; keeping existing candidates.");
+            return true;
+        }
         if (compass.LocalProbe)
             Svc.Log.Info("[Pots] Immediate hint without a nearby pad; checking the local mesh.");
         else if (compass.Recovered)
@@ -872,7 +912,7 @@ public sealed class PotChestFarm
             return;
         }
 
-        if (!TryActivateRerollPool(markOpened: true))
+        if (!TryActivateRerollPool(vnav, markOpened: true))
         {
             Finish(vnav, "no second-chance pads");
             return;
@@ -894,7 +934,7 @@ public sealed class PotChestFarm
             return false;
         }
 
-        if (!TryActivateRerollPool(markOpened: false))
+        if (!TryActivateRerollPool(vnav, markOpened: false))
         {
             Finish(vnav, "coffer opened; no second-chance pads");
             return false;
@@ -903,7 +943,7 @@ public sealed class PotChestFarm
         return true;
     }
 
-    private bool TryActivateRerollPool(bool markOpened)
+    private bool TryActivateRerollPool(VNavmesh vnav, bool markOpened)
     {
         if (rerollPads.Count == 0)
         {
@@ -915,6 +955,11 @@ public sealed class PotChestFarm
         elixirHintOrigin = null;
         hintsApplied = 0;
         onRerollPool = true;
+        if (module.Config.PotRecoveryBoost && TerritoryId == BOCCHI.Data.ZoneData.SOUTHHORN)
+        {
+            StopMoving(vnav);
+            bonusCheck.Begin(DateTimeOffset.UtcNow, Svc.Objects.LocalPlayer?.Position);
+        }
         hasOpenedChest |= markOpened;
         pool = rerollPads.ToList();
         candidates.Clear();
@@ -1220,6 +1265,7 @@ public sealed class PotChestFarm
 
     private void BeginOpening(IGameObject target)
     {
+        bonusCheck.End();
         missingSince = null;
         openPosition = target.Position;
         openingInReach = false;
@@ -1324,19 +1370,21 @@ public sealed class PotChestFarm
 
     // ---- Elixir --------------------------------------------------------------
 
-    private void UseElixir(DateTimeOffset now)
+    private bool UseElixir(DateTimeOffset now, bool bonusProbe = false)
     {
-        if (!TryUseElixirItem())
-        {
-            return;
-        }
+        if (!TryUseElixirItem()) return false;
 
-        elixirAttempts++;
-        lastElixirAt = now;
-        settledAt = now;
+        if (!bonusProbe)
+        {
+            elixirAttempts++;
+            lastElixirAt = now;
+            settledAt = now;
+        }
         hintBaseline = hints.Revision;
         elixirHintOrigin = Svc.Objects.LocalPlayer?.Position;
-        Svc.Log.Info($"[Pots] Used the Magical Elixir ({elixirAttempts}/{MaxElixirAttempts}).");
+        if (!bonusProbe)
+            Svc.Log.Info($"[Pots] Used the Magical Elixir ({elixirAttempts}/{MaxElixirAttempts}).");
+        return true;
     }
 
     public static unsafe bool HasElixir()
@@ -1620,7 +1668,15 @@ public sealed class PotChestFarm
             var circling = AggroAvoidanceNavigation.PotCircling(goal);
             StopMoving(vnav, blocked: true);
             route.Reset();
-            if (smart) return !RetrySmart(true);
+            if (smart)
+            {
+                var retry = RetrySmart(true);
+                if (retry && onRerollPool && module.Config.PotRecoveryBoost && !openTargetId.HasValue &&
+                    Phase == PotChestFarmPhase.SearchingCandidates && steering.Attempts == 2 &&
+                    Svc.Objects.LocalPlayer is { } local && bonusCheck.Recheck(now, local.Position))
+                    settledAt = null;
+                return !retry;
+            }
             if (circling || detours.Exhausted(target, now, distance))
             {
                 if (!passage.Begin(target, now))

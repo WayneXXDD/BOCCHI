@@ -3470,6 +3470,38 @@ Assert(PotHintTracker.Classify(10985, out _) == PotLogEventKind.CofferReveal
     }
 }
 
+{
+    var ringCenter = new Vector3(-481, 75, 528);
+    var landing = new Vector3(-512.7458f, 75.25f, 511.96503f);
+    var feet = new Vector3(-512.80963f, 75.10002f, 512.0687f);
+    Assert(PotWaitActivity.Arrived(feet, ringCenter, landing), "Pot wait accepts nearby mesh destination");
+    Assert(PotWaitActivity.Arrived(ringCenter + Vector3.UnitX * 32, ringCenter, null), "Original ring boundary");
+    Assert(!PotWaitActivity.Arrived(feet, ringCenter, null) &&
+           !PotWaitActivity.Arrived(feet, ringCenter, landing + Vector3.UnitY * 4) &&
+           !PotWaitActivity.Arrived(feet, ringCenter, landing - Vector3.UnitX * 3) &&
+           !PotWaitActivity.Arrived(feet, Vector3.Zero, feet), "No broad or wrong-floor wait acceptance");
+    var check = new BonusCompassCheck();
+    var clock = DateTimeOffset.UnixEpoch;
+    var firstBox = new Vector3(803.80347f, 95.99997f, -352.77628f);
+    var blocked = new Vector3(-827.31665f, 64.355545f, 34.522648f);
+    Assert(!check.Pending && !check.Recheck(clock, blocked), "No extra checks before bonus activation");
+    check.Begin(clock, firstBox);
+    Assert(check.Step(clock) == BonusCompassCheck.Action.Wait &&
+           check.Step(clock.AddMilliseconds(500)) == BonusCompassCheck.Action.Use &&
+           check.Step(clock.AddMilliseconds(501)) == BonusCompassCheck.Action.Wait, "Rate-limited bonus read");
+    check.Sent(firstBox);
+    Assert(check.Step(clock.AddSeconds(2)) == BonusCompassCheck.Action.Wait, "No duplicate after submission");
+    check.Received(firstBox);
+    Assert(!check.Pending && !check.Recheck(clock.AddSeconds(10), firstBox + Vector3.UnitZ * 59), "No nearby recheck");
+    Assert(check.Recheck(clock.AddSeconds(260), blocked), "Distant blocker recheck");
+    Assert(check.Step(clock.AddSeconds(264)) == BonusCompassCheck.Action.Resume &&
+           !check.Recheck(clock.AddSeconds(265), new Vector3(-829.66833f, 64.4f, 30.095915f)), "No repeated sampling at blocker");
+    Assert(check.Recheck(clock.AddSeconds(350), new Vector3(-742.2347f, 74.99999f, 461.3617f)), "Second distant blocker");
+    check.Sent(blocked);
+    Assert(check.Step(clock.AddSeconds(354)) == BonusCompassCheck.Action.Resume &&
+           !check.Recheck(clock.AddSeconds(360), firstBox), "Missing event fallback and sample budget");
+}
+
 var potConfig = new AutomatorConfig();
 Assert(!potConfig.PreferPotFates
        && potConfig.PrepositionToPots

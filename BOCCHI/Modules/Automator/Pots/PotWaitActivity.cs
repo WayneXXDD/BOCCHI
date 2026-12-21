@@ -28,6 +28,18 @@ public sealed class PotWaitActivity : Activity
     private readonly Func<bool> stillWanted;
 
     private readonly Vector3 standPosition;
+    private Vector3? projectedStand;
+
+    // The mesh may round a valid ring position onto a nearby tile outside 32y.
+    // Only accept that specific destination, on the same floor, within a bounded margin.
+    internal static bool Arrived(Vector3 player, Vector3 center, Vector3? projected)
+    {
+        var distance = PotTreasureFilter.Distance2D(player, center);
+        return distance <= PrepositionMaxRadius ||
+               (distance <= PrepositionMaxRadius + 8f && projected is { } point &&
+                PotTreasureFilter.Distance2D(point, center) <= PrepositionMaxRadius + 8f &&
+                PotPadRoute.Near(player, point, 2f, 2f));
+    }
 
     public PotWaitActivity(
         EventData data,
@@ -46,6 +58,15 @@ public sealed class PotWaitActivity : Activity
         var player = Svc.Objects.LocalPlayer?.Position ?? pot.Center;
         standPosition = GetStandPosition(pot.Center, player, Random.Shared.NextSingle(), Random.Shared.NextSingle());
         handlers[ActivityState.WaitingForPot] = GetWaitingChain;
+        var travel = handlers[ActivityState.Pathfinding];
+        handlers[ActivityState.Pathfinding] = states =>
+        {
+            if (!Arrived(Player.Position, pot.Center, projectedStand))
+                return travel(states);
+            if (IsNavigationActive()) vnav.Stop();
+            state = ActivityState.WaitingForPot;
+            return GetWaitingChain(states);
+        };
     }
 
     public uint PotFateId => pot.Id;
@@ -80,6 +101,7 @@ public sealed class PotWaitActivity : Activity
     protected override Vector3 GetPosition()
     {
         var floor = vnav.FindPointOnFloor(standPosition with { Y = pot.Center.Y + 10f }, false, 8f);
+        projectedStand = floor;
         return floor ?? standPosition;
     }
 
@@ -110,7 +132,7 @@ public sealed class PotWaitActivity : Activity
                 return true;
             }
 
-            if (PotTreasureFilter.Distance2D(Player.Position, pot.Center) <= PrepositionMaxRadius)
+            if (Arrived(Player.Position, pot.Center, projectedStand))
             {
                 if (module.Config.StayMountedWhileWaiting)
                 {
