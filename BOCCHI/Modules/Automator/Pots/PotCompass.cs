@@ -25,7 +25,7 @@ public sealed class PotCompass
         return false;
     }
 
-    private static bool FitsDistance(float d, PotHintDistance range) => range switch
+    internal static bool FitsDistance(float d, PotHintDistance range) => range switch
     {
         PotHintDistance.Immediate => d <= 22,
         PotHintDistance.Close => d >= 18 && d <= 105,

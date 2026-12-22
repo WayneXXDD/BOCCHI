@@ -75,6 +75,7 @@ public class AutomatorModule : Module
     public readonly PotCycleTracker potCycles = new();
     internal readonly PotIslands Islands = new();
     internal readonly PotJournal Journal = new();
+    internal readonly PotPadMemory PotFailures = new();
     internal readonly PotAttendance Attendance = new();
 
     private void TrackPotAttendance()

@@ -53,6 +53,22 @@ internal sealed class PotPadRoute
         return Near(seed, edge, 3.75f, 1.5f) ? edge : null;
     }
 
+    // Probe one nearby spot per scheduled retry. Do not infer a floor from the
+    // player's current altitude. Check the mesh and floor in both directions.
+    internal static Vector3? LedgeProbe(Vector3 seed, int index, Func<Vector3,float,float,Vector3?> mesh,
+        Func<Vector3,Vector3?> floor)
+    {
+        if (seed != PotPadMemory.Ledge || index is < 0 or > 3) return null;
+        var axis = index < 2 ? Vector3.UnitX : Vector3.UnitZ;
+        var sample = seed + axis * (index % 2 == 0 ? 1.25f : -1.25f);
+        if (floor(sample + Vector3.UnitY * 3) is not { } hit ||
+            !Near(sample, hit, 0.65f, 60f) || hit.Y > seed.Y + 3 ||
+            mesh(hit, 0.75f, 1.5f) is not { } walk ||
+            !Near(hit, walk, 0.75f, 1f) || !Near(seed, walk, 1.65f, 60f) ||
+            !Near(walk, floor(walk + Vector3.UnitY), 0.5f, 0.5f)) return null;
+        return walk;
+    }
+
     public bool Waiting(Vector3 seed, long now) => pad == seed && now < nextProbe && ground == null;
 
     public bool Cached(Vector3 seed, out Vector3 target)
@@ -63,7 +79,8 @@ internal sealed class PotPadRoute
         return true;
     }
 
-    public PadResult Resolve(Vector3 seed, long now, Func<Vector3,Vector3?> probe, out Vector3 target)
+    public PadResult Resolve(Vector3 seed, long now, Func<Vector3,Vector3?> probe, out Vector3 target,
+        Func<int,Vector3?>? nearby = null)
     {
         target = seed;
         if (pad != seed)
@@ -73,11 +90,11 @@ internal sealed class PotPadRoute
         }
         if (Cached(seed, out target)) return PadResult.Ready;
         if (now < nextProbe) return PadResult.Wait;
-        var hit = probe(seed);
+        var hit = nearby != null && misses is > 0 and <= 4 ? nearby(misses - 1) : probe(seed);
         if (hit is not { } point)
         {
-            nextProbe = now + 1000;
-            return ++misses >= 2 ? PadResult.Skip : PadResult.Wait;
+            nextProbe = now + (nearby != null ? 200 : 1000);
+            return ++misses >= (nearby != null ? 6 : 2) ? PadResult.Skip : PadResult.Wait;
         }
         ground = point;
         target.Y = point.Y;

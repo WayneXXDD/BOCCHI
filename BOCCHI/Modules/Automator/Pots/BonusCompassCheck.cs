@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace BOCCHI.Modules.Automator.Pots;
 
-// One south bonus hunt only. Bound extra readings and missing-event delays.
+// Bounded hint check for a south bonus hunt or a blocked north approach.
 internal sealed class BonusCompassCheck
 {
     internal enum Action { Wait, Use, Resume }

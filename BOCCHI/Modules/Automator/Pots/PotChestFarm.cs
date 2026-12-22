@@ -163,6 +163,10 @@ public sealed class PotChestFarm
 
     private readonly PotPathWatch route = new();
     private readonly PotPadRoute padRoute = new();
+    private bool RememberPads => smart && module.Config.PotRecoveryBoost && !onRerollPool && !hasOpenedChest;
+    private bool NorthProbe => RememberPads && PotPadMemory.North(TerritoryId, FateId, onRerollPool);
+    private Vector3? lastCompassOrigin;
+    private bool corridorChecked;
     private bool graceForFate;
     private bool openingInReach;
     private readonly List<Vector3> potPads;
@@ -205,6 +209,10 @@ public sealed class PotChestFarm
     private void RecordOpened(ulong id)
     {
         if (!receipts.Accept(id, interactAttempted && openTargetId == id)) return;
+        if (receipts.Count == 1 && openPosition is { } opened)
+            foreach (var pad in primaryPads)
+                if (PotTreasureFilter.Distance2D(pad, opened) <= PotApproach.Reach)
+                    module.PotFailures.Reached(FateId, pad);
         module.CountPot(DateTimeOffset.UtcNow, true, "coffer opened", receipts.Count == 2);
         Svc.Log.Debug($"[Pots] Confirmed coffer #{receipts.Count}, object={id}.");
     }
@@ -583,9 +591,9 @@ public sealed class PotChestFarm
         var target = candidates.Peek();
         var liveNearTarget = FindUnopenedRevealNear(target, ChestSearchRadius, allowUntargetableWithin: ChestSearchRadius)
                              ?? FindChestNear(target);
-        if (liveNearTarget != null || (bonusCheck.Pending && PotPadRoute.Arrived(player.Position, target)))
-            bonusCheck.End();
-        else if (CheckBonusDirection(now, player.Position)) return;
+        if (liveNearTarget != null || (directionCheck.Pending && PotPadRoute.Arrived(player.Position, target)))
+            directionCheck.End();
+        else if (CheckDirection(now, player.Position)) return;
         var pathTarget = liveNearTarget?.Position ?? target;
         var staticPad = PotPadRoute.RequiresProjection(smart, liveNearTarget != null, target);
         if (staticPad)
@@ -594,6 +602,7 @@ public sealed class PotChestFarm
             if (result == PadResult.Wait) return;
             if (result == PadResult.Skip)
             {
+                if (RememberPads) module.PotFailures.Fail(FateId, target, now);
                 SkipCandidate(vnav, "no usable mesh near the pad");
                 return;
             }
@@ -603,19 +612,22 @@ public sealed class PotChestFarm
         {
             settledAt = null;
             if (ExhaustedPaths(vnav, pathTarget, distance, now, staticPad,
-                    bonusPad: onRerollPool && liveNearTarget == null))
+                    bonusPad: onRerollPool && liveNearTarget == null,
+                    corridor: NorthProbe && liveNearTarget == null && target == PotPadMemory.Corridor))
             {
+                if (RememberPads && liveNearTarget == null) module.PotFailures.Fail(FateId, target, now);
                 SkipCandidate(vnav, "could not reach the pad");
                 return;
             }
 
-            if (!bonusCheck.Pending && candidates.Peek() == target)
+            if (!directionCheck.Pending && candidates.Peek() == target)
                 MoveTo(vnav, pathTarget, now, staticPad: staticPad);
             return;
         }
 
         if (settledAt == null)
         {
+            if (RememberPads) module.PotFailures.Reached(FateId, target);
             StopMoving(vnav);
             settledAt = now;
             return;
@@ -757,6 +769,7 @@ public sealed class PotChestFarm
             if (result == PadResult.Skip || ExhaustedPaths(vnav, destination, distance, now, staticPad, bonusPad: onRerollPool))
             {
                 if (result == PadResult.Skip) StopMoving(vnav);
+                if (RememberPads) module.PotFailures.Fail(FateId, pad, now);
                 Svc.Log.Info($"[Pots] Skipping blind pad {pad}: could not reach it.");
                 blindChests.Dequeue();
                 route.Reset();
@@ -767,6 +780,7 @@ public sealed class PotChestFarm
             return;
         }
 
+        if (waitingForSpawnSince == null && RememberPads) module.PotFailures.Reached(FateId, pad);
         StopMoving(vnav);
         waitingForSpawnSince ??= now;
         if (now - waitingForSpawnSince.Value >= ChestSpawnWait)
@@ -779,24 +793,24 @@ public sealed class PotChestFarm
     // ---- Hint narrowing and pools --------------------------------------------
 
     private PotCompass compass = new();
-    private readonly BonusCompassCheck bonusCheck = new();
+    private readonly BonusCompassCheck directionCheck = new();
     private BonusDetour? bonusDetour;
 
-    private bool CheckBonusDirection(DateTimeOffset now, Vector3 position)
+    private bool CheckDirection(DateTimeOffset now, Vector3 position)
     {
-        if (!bonusCheck.Pending) return false;
-        if (!module.Config.PotRecoveryBoost || !onRerollPool ||
+        if (!directionCheck.Pending) return false;
+        if (!module.Config.PotRecoveryBoost || (!onRerollPool && !NorthProbe) ||
             hintsApplied >= MaxHintReadings || FarmTimeout - (now - startedAt) <= TimeSpan.FromSeconds(12))
         {
-            bonusCheck.End();
+            directionCheck.End();
             return false;
         }
 
-        var action = bonusCheck.Step(now);
+        var action = directionCheck.Step(now);
         if (action == BonusCompassCheck.Action.Resume)
         {
-            if (bonusCheck.Submitted) elixirHintOrigin = null;
-            Svc.Log.Debug("[Pots] Bonus compass unavailable; continuing existing candidates.");
+            if (directionCheck.Submitted) elixirHintOrigin = null;
+            Svc.Log.Debug("[Pots] Compass unavailable; continuing existing candidates.");
             return false;
         }
         if (action == BonusCompassCheck.Action.Wait) return true;
@@ -804,8 +818,8 @@ public sealed class PotChestFarm
             Svc.Condition[ConditionFlag.InCombat] || !HasElixir()) return true;
         if (UseElixir(now, bonusProbe: true))
         {
-            bonusCheck.Sent(position);
-            Svc.Log.Debug("[Pots] Confirming bonus direction before more travel.");
+            directionCheck.Sent(position);
+            Svc.Log.Debug("[Pots] Confirming direction before more travel.");
         }
         return true;
     }
@@ -813,8 +827,9 @@ public sealed class PotChestFarm
     private bool TryNarrowByHint(VNavmesh vnav, PotLogEvent evt)
     {
         var from = elixirHintOrigin ?? evt.Origin ?? Svc.Objects.LocalPlayer?.Position ?? Vector3.Zero;
-        var extraReading = bonusCheck.Pending;
-        if (onRerollPool) bonusCheck.Received(from);
+        var extraReading = directionCheck.Pending;
+        if (onRerollPool || extraReading) directionCheck.Received(from);
+        lastCompassOrigin = from;
         if (pool.Count == 0)
         {
             pool = ActivePool();
@@ -827,7 +842,7 @@ public sealed class PotChestFarm
         if (extraReading && survivors.Count == 0 && candidates.Count > 0)
         {
             elixirHintOrigin = null;
-            Svc.Log.Debug("[Pots] Bonus reading had no matches; keeping existing candidates.");
+            Svc.Log.Debug("[Pots] Extra reading had no matches; keeping existing candidates.");
             return true;
         }
         if (compass.LocalProbe)
@@ -866,6 +881,12 @@ public sealed class PotChestFarm
             return false;
         }
 
+        if (RememberPads && !openTargetId.HasValue && !extraReading && !compass.LocalProbe && survivors.Count > 1 &&
+            module.PotFailures.Recent(FateId, survivors[0], DateTimeOffset.UtcNow) &&
+            FindUnopenedRevealNear(survivors[0], ChestSearchRadius, ChestSearchRadius) == null &&
+            FindChestNear(survivors[0]) == null &&
+            module.PotFailures.PreferAlternative(FateId, survivors, from, evt.Distance, DateTimeOffset.UtcNow))
+            Svc.Log.Debug($"[Pots] Recent route failure; prioritizing {survivors[0]} and retaining fallback.");
         NarrowTo(survivors);
         Svc.Log.Info($"[Pots] Hint {evt.Direction} {evt.Distance}: {survivors.Count} pads remain.");
         return true;
@@ -963,7 +984,7 @@ public sealed class PotChestFarm
         if (module.Config.PotRecoveryBoost && TerritoryId == BOCCHI.Data.ZoneData.SOUTHHORN)
         {
             StopMoving(vnav);
-            bonusCheck.Begin(DateTimeOffset.UtcNow, Svc.Objects.LocalPlayer?.Position);
+            directionCheck.Begin(DateTimeOffset.UtcNow, Svc.Objects.LocalPlayer?.Position);
         }
         hasOpenedChest |= markOpened;
         pool = rerollPads.ToList();
@@ -1270,7 +1291,7 @@ public sealed class PotChestFarm
 
     private void BeginOpening(IGameObject target)
     {
-        bonusCheck.End();
+        directionCheck.End();
         missingSince = null;
         openPosition = target.Position;
         openingInReach = false;
@@ -1485,7 +1506,12 @@ public sealed class PotChestFarm
             var result = padRoute.Resolve(seed, Environment.TickCount64, point =>
                 PotPadRoute.Project(point,
                     (pos, width, height) => vnav.FindNearestPointOnMesh(pos, width, height),
-                    pos => vnav.FindPointOnFloor(pos, false, 1.75f)), out target);
+                    pos => vnav.FindPointOnFloor(pos, false, 1.75f)), out target,
+                NorthProbe && seed == PotPadMemory.Ledge
+                    ? index => PotPadRoute.LedgeProbe(seed, index,
+                        (pos, width, height) => vnav.FindNearestPointOnMesh(pos, width, height),
+                        pos => vnav.FindPointOnFloor(pos, false, 0.65f))
+                    : null);
             if (result == PadResult.Ready && Math.Abs(seed.Y - target.Y) > 4)
                 Svc.Log.Debug($"[Pots] Confirmed mesh height for {seed}: {target.Y:F2}.");
             return result;
@@ -1651,7 +1677,7 @@ public sealed class PotChestFarm
         return retry;
     }
 
-    private bool ExhaustedPaths(VNavmesh vnav, Vector3 target, float distance, DateTimeOffset now, bool staticPad = false, bool bonusPad = false)
+    private bool ExhaustedPaths(VNavmesh vnav, Vector3 target, float distance, DateTimeOffset now, bool staticPad = false, bool bonusPad = false, bool corridor = false)
     {
         if (smart)
         {
@@ -1676,11 +1702,22 @@ public sealed class PotChestFarm
             if (smart)
             {
                 var retry = RetrySmart(true);
+                if (retry && corridor && !corridorChecked && !openTargetId.HasValue &&
+                    hintsApplied < MaxHintReadings && Svc.Objects.LocalPlayer is { } traveler &&
+                    PotPadMemory.Recheck(target, traveler.Position, lastCompassOrigin, steering.Attempts,
+                        FarmTimeout - (now - startedAt)))
+                {
+                    corridorChecked = true;
+                    module.PotFailures.Fail(FateId, target, now);
+                    directionCheck.Begin(now, traveler.Position);
+                    Svc.Log.Debug("[Pots] North approach blocked twice; asking for a fresh bearing.");
+                }
                 if (retry && bonusPad && module.Config.PotRecoveryBoost && !openTargetId.HasValue &&
                     Phase is PotChestFarmPhase.SearchingCandidates or PotChestFarmPhase.BlindSweep &&
                     Svc.Objects.LocalPlayer is { } local)
                 {
-                    if (Phase == PotChestFarmPhase.SearchingCandidates && steering.Attempts == 2 && bonusCheck.Recheck(now, local.Position))
+                    if (TerritoryId == ZoneData.SOUTHHORN && Phase == PotChestFarmPhase.SearchingCandidates &&
+                        steering.Attempts == 2 && directionCheck.Recheck(now, local.Position))
                         settledAt = null;
                     if (steering.Attempts == 3 && (bonusDetour ??= new BonusDetour()).Redirect(
                         Phase == PotChestFarmPhase.BlindSweep ? blindChests : candidates,

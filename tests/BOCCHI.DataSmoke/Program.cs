@@ -3505,6 +3505,7 @@ Assert(PotHintTracker.Classify(10985, out _) == PotLogEventKind.CofferReveal
 }
 
 PotRecovery20Checks.Run(Assert);
+PotRecovery21Checks.Run(Assert);
 var potConfig = new AutomatorConfig();
 Assert(!potConfig.PreferPotFates
        && potConfig.PrepositionToPots
