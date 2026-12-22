@@ -67,7 +67,7 @@
           "tooltip": "Active/Désactive la participation à la confrontation critique 'Face de griffes'."
         },
         "test_instance_entry": "Tester l'entrée dans l'instance",
-        "test_instance_entry_help": "Placez-vous près du PNJ pour demander à entrer. BOCCHI active la commande d’entrée de DailyRoutines si nécessaire et conserve vos réglages de dialogue.",
+        "test_instance_entry_help": "Enable Nexus modules first and stand beside the entrance NPC.",
         "auto_rotate_instance_leave_help": "La sortie de l'instance utilise la sortie instantanée de {0} ({1}). BOCCHI ne l'active pas pour vous ; activez-la d'abord dans {0}.",
         "do_critical_encounters": {
           "label": "Faire les Confrontations Critiques",
@@ -170,7 +170,7 @@
         },
         "initial_instance_area": {
           "label": "Zone à rejoindre depuis l'extérieur",
-          "tooltip": "Lorsque le mode illégal démarre hors du Croissant occulte, demande l'entrée dans cette zone via DailyRoutines",
+          "tooltip": "Lorsque le mode illégal démarre hors du Croissant occulte, demande l'entrée dans cette zone via Nexus HUD",
           "options": {
             "south_horn": "Corne sud",
             "north_horn": "Corne nord"
@@ -547,9 +547,9 @@
           "exit": "[BOCCHI] Changement d'instance : sortie de la zone actuelle.",
           "entry": "[BOCCHI] Changement d'instance : retour dans la zone précédente.",
           "initial_entry": "[BOCCHI] Mode illégal : demande d'entrée dans la zone configurée du Croissant occulte.",
-          "entry_unavailable": "[BOCCHI] Le mode illégal est activé, mais l'entrée n'a pas pu être demandée. Vérifiez que DailyRoutines est chargé, puis désactivez et réactivez le mode illégal.",
-          "modules_enabling": "[BOCCHI] Activation des modules DailyRoutines requis pour entrer dans l'instance.",
-          "failed": "[BOCCHI] Changement d'instance arrêté après un délai dépassé, ou parce que DailyRoutines ou le plugin de sortie choisi était indisponible.",
+          "entry_unavailable": "[BOCCHI] Le mode illégal est activé, mais l'entrée n'a pas pu être demandée. Vérifiez que Nexus HUD est chargé, puis désactivez et réactivez le mode illégal.",
+          "modules_enabling": "[BOCCHI] Activation des modules Nexus HUD requis pour entrer dans l'instance.",
+          "failed": "[BOCCHI] Changement d'instance arrêté après un délai dépassé, ou parce que Nexus HUD ou le plugin de sortie choisi était indisponible.",
           "leave_unavailable": "[BOCCHI] Le changement d'instance a besoin de la sortie instantanée de {0} ({1}), mais {0} est introuvable. Installez {0} et activez la sortie instantanée, ou choisissez un autre plugin de sortie dans les paramètres, puis désactivez et réactivez le mode illégal."
         },
         "forked_tower_offer_ciphers": "[BOCCHI] On the Blood tower pad. Offer your ciphers at a reliquary; the automator will not do it for you.",

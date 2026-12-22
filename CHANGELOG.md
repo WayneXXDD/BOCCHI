@@ -1,3 +1,7 @@
+# 3.7.0.0
+
+Nexus HUD integration for entry, exit and the six island tools.
+
 # 3.6.4.21
 
 3.6.4.21 魔法罐尋寶限定. 北島 2073 受阻時重查方向, 補查附近可走落點. 首箱遠距離提示若有多個候選點, 暫時降低最近尋路失敗點的優先順序.

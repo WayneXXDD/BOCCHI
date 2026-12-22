@@ -13,6 +13,11 @@ for entry in manifest.get('compatibleExtensions', []):
     data=original.encode('utf-8')
     assert hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()==entry['originalGitBlob']
     expected=original.rstrip()[:-1]+entry['appendBeforeFinalBrace']+'}\n'
+    if entry['path']=='BOCCHI/Modules/Automator/AutomatorConfig.cs':
+        # Only the provider metadata changes. Preserve every serialized property and default.
+        dependency='[RequiredPlugin("DailyRoutines")]'
+        assert expected.count(dependency)==1
+        expected=expected.replace(dependency,'[RequiredPlugin("WayneComboTimer")]')
     assert expected==(root/entry['path']).read_text(encoding='utf-8'), f"Existing settings changed: {entry['path']}"
 prefix="using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Threading.Tasks;\n"
 for port in manifest['ports']:

@@ -1383,8 +1383,8 @@ if (args.Contains("--automator-run-state", StringComparer.OrdinalIgnoreCase))
         "Missing Lifestream must reject startup immediately.");
 
     var mainWindowSource = File.ReadAllText(Path.Combine("BOCCHI", "Windows", "MainWindow.cs"));
-    Assert(!mainWindowSource.Contains("EnsureDailyRoutinesCommandModules", StringComparison.Ordinal),
-        "Rendering the compact window must never enable DailyRoutines modules.");
+    Assert(!mainWindowSource.Contains("NexusModuleBridge.EnsureRequiredModules", StringComparison.Ordinal),
+        "Rendering the compact window must never enable Nexus HUD modules.");
     var postInitializeStart = mainWindowSource.IndexOf("public override void PostInitialize()", StringComparison.Ordinal);
     var preDrawStart = mainWindowSource.IndexOf("public override void PreDraw()", postInitializeStart, StringComparison.Ordinal);
     var postInitializeSource = mainWindowSource[postInitializeStart..preDrawStart];
@@ -1440,7 +1440,7 @@ if (args.Contains("--automator-run-state", StringComparer.OrdinalIgnoreCase))
         "Runtime start/stop must not be duplicated in settings.");
     Assert(configWindowSource.Contains("TryStartFromOutside", StringComparison.Ordinal)
            && configWindowSource.Contains("test_instance_entry_help", StringComparison.Ordinal),
-        "Instance rotation settings must expose a direct outside-NPC entry test and its DailyRoutines prerequisites.");
+        "Instance rotation settings must expose a direct outside-NPC entry test and its Nexus HUD prerequisites.");
 
     var automatorWindowSource = File.ReadAllText(Path.Combine(
         "BOCCHI", "Modules", "Automator", "AutomatorWindow.cs"));
@@ -3019,59 +3019,28 @@ Assert(InstanceLeaveProvider.Omni.GetLeaveCommand() == "/omni 即刻退本"
        && InstanceLeaveProvider.Omni.GetRootCommand() == "/omni"
        && InstanceLeaveProvider.XszToolbox.GetLeaveCommand() == "/xsz leaveduty"
        && InstanceLeaveProvider.XszToolbox.GetRootCommand() == "/xsz"
-       && InstanceLeaveProvider.DailyRoutines.GetLeaveCommand() == "/pdr leaveduty"
-       && InstanceLeaveProvider.DailyRoutines.GetRootCommand() == "/pdr"
+       && InstanceLeaveProvider.NexusHud.GetLeaveCommand() == "/ctleave"
+       && InstanceLeaveProvider.NexusHud.GetRootCommand() == "/ctleave"
        && new AutomatorConfig().InstanceLeaveProvider == InstanceLeaveProvider.Omni
-       && InstanceRotationController.SouthHornEntryCommand == "/pdrfe ocs"
-       && InstanceRotationController.NorthHornEntryCommand == "/pdrfe ocn",
-    "Rotation must leave with the selected plugin (Omni by default) and enter with the DailyRoutines field entry commands.");
-Assert(DailyRoutinesModuleBridge.PluginInternalName == "DailyRoutines"
-       && DailyRoutinesModuleBridge.IsModuleEnabledIpcName == "DailyRoutines.IsModuleEnabled"
-       && DailyRoutinesModuleBridge.LoadModuleIpcName == "DailyRoutines.LoadModule"
-       && DailyRoutinesModuleBridge.RequiredModuleNames.SequenceEqual(
-           new[] { "m_23f455a4" })
-       && DailyRoutinesModuleBridge.EntryCommand == "/pdrfe"
-       && DailyRoutinesModuleBridge.LeaveDutyModuleId == "m_9847479d"
-       && DailyRoutinesModuleBridge.CanLeave(InstanceLeaveProvider.Omni)
-       && DailyRoutinesModuleBridge.CanLeave(InstanceLeaveProvider.XszToolbox),
-    "DR entry must leave dialogue alone. Non-DR leave providers must not require the DR leave module.");
-var invalidDailyRoutinesModuleRejected = false;
-try
-{
-    DailyRoutinesModuleBridge.GetLoadCommand(" ");
-}
-catch (ArgumentException)
-{
-    invalidDailyRoutinesModuleRejected = true;
-}
-Assert(DailyRoutinesModuleBridge.GetLoadCommand(DailyRoutinesModuleBridge.FieldEntryCommandModuleName) == "/pdr load m_23f455a4"
-       && invalidDailyRoutinesModuleRejected,
-    "DailyRoutines load commands must use /pdr load and reject an empty module name.");
-Assert(!DailyRoutinesModuleBridge.ShouldUseCommandFallback(ipcAccepted: true)
-       && DailyRoutinesModuleBridge.ShouldUseCommandFallback(ipcAccepted: false),
-    "DailyRoutines command fallback must run only when the IPC load request was not accepted.");
-var dailyRoutinesBridgeSource = File.ReadAllText(Path.Combine(
-    "BOCCHI", "Modules", "Automator", "DailyRoutinesModuleBridge.cs"));
-Assert(!dailyRoutinesBridgeSource.Contains("AutoTalkSkip", StringComparison.Ordinal)
-       && dailyRoutinesBridgeSource.Contains("Svc.Commands.Commands.ContainsKey(EntryCommand)", StringComparison.Ordinal),
-    "A registered entry command must work without DR dialogue automation.");
-Assert(dailyRoutinesBridgeSource.Contains(
-           "public static string GetLoadCommand(string moduleName)",
-           StringComparison.Ordinal)
-       && dailyRoutinesBridgeSource.Contains(
-           "if (ShouldUseCommandFallback(ipcAccepted))",
-           StringComparison.Ordinal),
-    "The verified /pdr load fallback must be conditional on a rejected or unavailable IPC request.");
+       && InstanceRotationController.SouthHornEntryCommand == "/ctfe ocs"
+       && InstanceRotationController.NorthHornEntryCommand == "/ctfe ocn",
+    "Rotation must leave with the selected plugin (Omni by default) and enter with the Nexus HUD field entry commands.");
+Assert((int)InstanceLeaveProvider.NexusHud == 2 && NexusModuleBridge.Channel=="NexusHUD.Occult"
+       && NexusModuleBridge.EntryRequest("/ctfe ocn")=="entry ocn"
+       && NexusModuleBridge.EntryRequest("/ctfe ocs")=="entry ocs"
+       && NexusModuleBridge.EntryRequest("/ctfe unknown")==null
+       && NexusModuleBridge.CanLeave(InstanceLeaveProvider.Omni) && NexusModuleBridge.CanLeave(InstanceLeaveProvider.XszToolbox),
+       "Nexus routing or legacy provider ID broken");
 var instanceRotationControllerSource = File.ReadAllText(Path.Combine(
     "BOCCHI", "Modules", "Automator", "InstanceRotationController.cs"));
 Assert(instanceRotationControllerSource.Contains("pendingExitCommand", StringComparison.Ordinal)
        && instanceRotationControllerSource.Contains("TryDispatchPendingExit", StringComparison.Ordinal)
        && instanceRotationControllerSource.Contains(
-           "EnsureDailyRoutinesCommandModules(module)",
+           "NexusModuleBridge.EnsureRequiredModules()",
            StringComparison.Ordinal),
-    "Instant exit must remain pending until every required DailyRoutines module reports ready.");
-Assert(instanceRotationControllerSource.Contains("DailyRoutinesModuleBridge.CanLeave(leaveProvider)", StringComparison.Ordinal)
-       && instanceRotationControllerSource.Contains("Svc.Commands.ProcessCommand(command)", StringComparison.Ordinal)
+    "Instant exit must remain pending until every required Nexus HUD module reports ready.");
+Assert(instanceRotationControllerSource.Contains("NexusModuleBridge.CanLeave(leaveProvider)", StringComparison.Ordinal)
+       && instanceRotationControllerSource.Contains("NexusModuleBridge.Call(request)", StringComparison.Ordinal)
        && instanceRotationControllerSource.Contains("leaveProvider.IsLoaded()", StringComparison.Ordinal)
        && instanceRotationControllerSource.Contains("module.Config.InstanceLeaveProvider.IsLoaded()", StringComparison.Ordinal)
        && instanceRotationControllerSource.Contains("Chat.ExecuteCommand(leaveProvider.GetLeaveCommand());", StringComparison.Ordinal)
@@ -3166,7 +3135,7 @@ foreach (var language in new[] { "en", "fr", "jp", "zh" })
         .GetProperty("messages")
         .GetProperty("rotation");
     Assert(rotationMessages.TryGetProperty("modules_enabling", out _),
-        $"{language} Automator translation is missing the DailyRoutines module-enable message.");
+        $"{language} Automator translation is missing the Nexus HUD module-enable message.");
 
     var criticalFile = Path.Combine(translationRoot, language, "modules.critical_encounters.json");
     using var criticalDocument = JsonDocument.Parse(File.ReadAllText(criticalFile));

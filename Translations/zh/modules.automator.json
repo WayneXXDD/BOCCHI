@@ -67,7 +67,7 @@
         },
         "initial_instance_area": {
           "label": "岛外启动进入区域",
-          "tooltip": "在蜃景岛外开启自动模式时，通过DailyRoutines申请进入所选区域",
+          "tooltip": "在蜃景岛外开启自动模式时，通过Nexus HUD申请进入所选区域",
           "options": {
             "south_horn": "南征之章",
             "north_horn": "北征之章"
@@ -82,7 +82,7 @@
           "tooltip": "自动轮换副本时用哪个插件的即刻退本命令退出当前蜃景岛"
         },
         "test_instance_entry": "测试进入副本",
-        "test_instance_entry_help": "站在岛外对应 NPC 旁申请进入所选区域。BOCCHI 仅在需要时启用 DR 特殊场景探索进入指令，保留对话设置。",
+        "test_instance_entry_help": "Enable Nexus modules first and stand beside the entrance NPC.",
         "auto_rotate_instance_leave_help": "自动退本使用 {0} 的即刻退本（{1}）。BOCCHI 不会自动开启这个功能，请先在 {0} 里手动开启。",
         "instance_stay_minutes": {
           "label": "岛内停留时间（分钟）",
@@ -567,9 +567,9 @@
           "exit": "[BOCCHI] 副本轮换：正在退出当前区域。",
           "entry": "[BOCCHI] 副本轮换：正在申请重新进入之前的区域。",
           "initial_entry": "[BOCCHI] 自动模式：正在申请进入配置的蜃景岛区域。",
-          "entry_unavailable": "[BOCCHI] 自动模式已开启，但无法申请入岛。请确认DailyRoutines已加载后，关闭并重新开启自动模式。",
-          "modules_enabling": "[BOCCHI] 正在自动启用副本进入所需的 DailyRoutines 模块。",
-          "failed": "[BOCCHI] 副本轮换因超时、DailyRoutines 或所选退本插件不可用而停止。处理问题后请关闭并重新开启非法模式。",
+          "entry_unavailable": "[BOCCHI] 自动模式已开启，但无法申请入岛。请确认Nexus HUD已加载后，关闭并重新开启自动模式。",
+          "modules_enabling": "[BOCCHI] 正在自动启用副本进入所需的 Nexus HUD 模块。",
+          "failed": "[BOCCHI] 副本轮换因超时、Nexus HUD 或所选退本插件不可用而停止。处理问题后请关闭并重新开启非法模式。",
           "leave_unavailable": "[BOCCHI] 副本轮换需要 {0} 的即刻退本（{1}）才能退本，但没有检测到 {0}。请安装 {0} 并在其中开启即刻退本，或在设置里换一个退本插件，然后关闭并重新开启非法模式。"
         },
         "forked_tower_offer_ciphers": "[BOCCHI] 已到达血之塔报名点。记得去旁边的祭坛交密文，自动模式不会代交。",

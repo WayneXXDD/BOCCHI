@@ -260,10 +260,13 @@ public class AutomatorModule : Module
             "SelectYesno",
             OnDeathReturnSelectYesnoPostDraw);
         potHints.Start();
+        Svc.PluginInterface.GetIpcProvider<bool>("BOCCHI.OwnsIslandActions").RegisterFunc(
+            () => runState.CanRunWork || RequestedEnabled || IsIndependentNavigationRunning || InstanceRotationController.IsTransitionActive);
     }
 
     public override void Dispose()
     {
+        Svc.PluginInterface.GetIpcProvider<bool>("BOCCHI.OwnsIslandActions").UnregisterFunc();
         Journal.Flush();
         directRsr.Dispose();
         potHints.Dispose();
@@ -336,7 +339,7 @@ public class AutomatorModule : Module
             return false;
         }
 
-        instanceRotation.PollDailyRoutinesCommandModules(this);
+
         if (instanceRotation.PostUpdate(this))
         {
             return false;
@@ -532,7 +535,7 @@ public class AutomatorModule : Module
                 return false;
             }
 
-            instanceRotation.PollDailyRoutinesCommandModules(this);
+
             instanceRotation.PostUpdate(this);
             if (instanceRotation.State == InstanceRotationState.Failed)
             {
@@ -923,7 +926,8 @@ public class AutomatorModule : Module
             || !addon->CommenceButton->IsEnabled
             || addon->CommenceButton->AtkResNode == null
             || !addon->CommenceButton->AtkResNode->IsVisible()
-            || !instanceRotation.TryReserveEntryConfirmationAttempt())
+            || !instanceRotation.TryReserveEntryConfirmationAttempt()
+            || NexusModuleBridge.Call("commence"))
         {
             return;
         }
