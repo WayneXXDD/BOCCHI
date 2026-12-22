@@ -63,7 +63,7 @@
         },
         "initial_instance_area": {
           "label": "島外から入場するエリア",
-          "tooltip": "蜃気楼の島の外で不正モードを開始した時、Nexus HUDでこのエリアへの入場を申請します",
+          "tooltip": "蜃気楼の島の外で不正モードを開始した時、DailyRoutinesでこのエリアへの入場を申請します",
           "options": {
             "south_horn": "南征の章",
             "north_horn": "北征の章"
@@ -78,7 +78,7 @@
           "tooltip": "インスタンス更新時に、どのプラグインの即時退出コマンドで蜃気楼の島を退出するか"
         },
         "test_instance_entry": "インスタンス入場テスト",
-        "test_instance_entry_help": "Enable Nexus modules first and stand beside the entrance NPC.",
+        "test_instance_entry_help": "島外の対応する NPC のそばで入場を申請します。必要な場合のみ DR の入場コマンドを有効にし、会話設定は変更しません。",
         "auto_rotate_instance_leave_help": "退出には{0}の即時退出（{1}）を使います。BOCCHIは自動で有効化しないため、先に{0}で有効にしてください。",
         "instance_stay_minutes": {
           "label": "滞在時間（分）",
@@ -547,9 +547,9 @@
           "exit": "[BOCCHI] インスタンス更新：現在のエリアから退出します。",
           "entry": "[BOCCHI] インスタンス更新：前のエリアへ再入場します。",
           "initial_entry": "[BOCCHI] 不正モード：設定された蜃気楼の島への入場を申請します。",
-          "entry_unavailable": "[BOCCHI] 不正モードは有効ですが、入場を申請できませんでした。Nexus HUDの読み込みを確認してから、不正モードを入れ直してください。",
-          "modules_enabling": "[BOCCHI] インスタンスの入場に必要なNexus HUDモジュールを有効化しています。",
-          "failed": "[BOCCHI] タイムアウト、またはNexus HUD・選択した退出プラグインが使用できないため、インスタンス更新を停止しました。",
+          "entry_unavailable": "[BOCCHI] 不正モードは有効ですが、入場を申請できませんでした。DailyRoutinesの読み込みを確認してから、不正モードを入れ直してください。",
+          "modules_enabling": "[BOCCHI] インスタンスの入場に必要なDailyRoutinesモジュールを有効化しています。",
+          "failed": "[BOCCHI] タイムアウト、またはDailyRoutines・選択した退出プラグインが使用できないため、インスタンス更新を停止しました。",
           "leave_unavailable": "[BOCCHI] インスタンス更新の退出には{0}の即時退出（{1}）が必要ですが、{0}が見つかりません。{0}を導入して即時退出を有効にするか、設定で別の退出プラグインを選んでから、不正モードを入れ直してください。"
         },
         "forked_tower_offer_ciphers": "[BOCCHI] On the Blood tower pad. Offer your ciphers at a reliquary; the automator will not do it for you.",

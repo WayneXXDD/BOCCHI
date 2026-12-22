@@ -65,7 +65,7 @@ public class AutomatorConfig : ModuleConfig
     public InstanceEntryArea InitialInstanceArea { get; set; } = InstanceEntryArea.NorthHorn;
 
     [Checkbox]
-    [RequiredPlugin("WayneComboTimer")]
+    [RequiredPlugin("DailyRoutines")]
     public bool AutoRotateInstance { get; set; } = false;
 
     public bool ShouldAutoRotateInstance

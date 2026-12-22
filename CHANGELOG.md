@@ -1,3 +1,10 @@
+# 3.7.1.0
+
+- 恢復兩種面板的 DR 六項模組開關。
+- 南北島入口及自動換島恢復使用 DR。
+- 原退本提供者 2 沿用 DailyRoutines。
+- 保留魔法罐和胡蘿蔔設定。
+
 # 3.7.0.0
 
 Nexus HUD integration for entry, exit and the six island tools.

@@ -34,17 +34,18 @@ public static class InstanceEntryConfirmationPolicy
 
 public sealed class InstanceRotationController
 {
-    public const string SouthHornEntryCommand = "/ctfe ocs";
-    public const string NorthHornEntryCommand = "/ctfe ocn";
+    public const string SouthHornEntryCommand = "/pdrfe ocs";
+    public const string NorthHornEntryCommand = "/pdrfe ocn";
 
     private readonly InstanceRotationStateMachine stateMachine = new();
     private readonly InstancePopulationProvider populationProvider = new();
     private readonly InstanceDutyTimerProvider dutyTimerProvider = new();
     private string? pendingEntryCommand;
-    private bool entryDispatchScheduled;
     private string? pendingEntryMessageKey;
     private bool pendingExitCommand;
-
+    private bool dailyRoutinesEnableNoticeShown;
+    private DateTimeOffset nextDailyRoutinesModuleCheck;
+    private DateTimeOffset nextPendingCheck;
     private DateTimeOffset? entryCommandDispatchedAt;
     private DateTimeOffset nextEntryConfirmationAttemptAt;
     private int entryConfirmationAttempts;
@@ -120,10 +121,10 @@ public sealed class InstanceRotationController
                 else
                 {
                     var target = module.Islands.Target(now, module.Config, LivePot());
-                    if (target != 0 && SafePotExit(module) && IsNexusLoaded() &&
+                    if (target != 0 && SafePotExit(module) && IsDailyRoutinesLoaded() &&
                         module.Config.InstanceLeaveProvider.IsLoaded() &&
-                        NexusModuleBridge.CanLeave(module.Config.InstanceLeaveProvider) &&
-                        NexusModuleBridge.EnsureRequiredModules() == NexusModuleStatus.Ready)
+                        DailyRoutinesModuleBridge.CanLeave(module.Config.InstanceLeaveProvider) &&
+                        EnsureDailyRoutinesCommandModules(module) == DailyRoutinesModuleStatus.Ready)
                         potTarget = target;
                 }
             }
@@ -141,9 +142,9 @@ public sealed class InstanceRotationController
         switch (action)
         {
             case InstanceRotationAction.RequestExit:
-                if (!IsNexusLoaded())
+                if (!IsDailyRoutinesLoaded())
                 {
-                    stateMachine.Fail("nexus_unavailable");
+                    stateMachine.Fail("daily_routines_unavailable");
                     break;
                 }
 
@@ -200,7 +201,7 @@ public sealed class InstanceRotationController
             Reset();
         }
 
-        if (!IsNexusLoaded())
+        if (!IsDailyRoutinesLoaded())
         {
             Svc.Chat.PrintError(module.T("messages.rotation.entry_unavailable"));
             return false;
@@ -228,6 +229,31 @@ public sealed class InstanceRotationController
         IsTransitionActive = true;
         TryDispatchPendingEntry(module);
         return stateMachine.State != InstanceRotationState.Failed;
+    }
+
+    public DailyRoutinesModuleStatus EnsureDailyRoutinesCommandModules(AutomatorModule module)
+    {
+        var pending = pendingExitCommand || pendingEntryCommand != null;
+        var now = DateTimeOffset.UtcNow;
+        if (pending && now < nextPendingCheck)
+            return DailyRoutinesModuleStatus.Enabling;
+
+        var status = DailyRoutinesModuleBridge.EnsureRequiredModules();
+        nextPendingCheck = pending && status == DailyRoutinesModuleStatus.Enabling
+            ? now + TimeSpan.FromMilliseconds(250)
+            : default;
+        if (status == DailyRoutinesModuleStatus.Enabling && !dailyRoutinesEnableNoticeShown)
+        {
+            dailyRoutinesEnableNoticeShown = true;
+            Svc.Log.Info("Waiting for DR /pdrfe registration.");
+            Svc.Chat.Print(module.T("messages.rotation.modules_enabling"));
+        }
+        else if (status == DailyRoutinesModuleStatus.Ready)
+        {
+            dailyRoutinesEnableNoticeShown = false;
+        }
+
+        return status;
     }
 
     public void PumpPendingEntryFromUi(AutomatorModule module)
@@ -260,6 +286,28 @@ public sealed class InstanceRotationController
         Svc.Log.Info(
             $"Instance rotation clicked ContentsFinderConfirm Commence " +
             $"(attempt={entryConfirmationAttempts}, targetTerritory={stateMachine.OriginalTerritoryId}).");
+    }
+
+    public void PollDailyRoutinesCommandModules(AutomatorModule module)
+    {
+        if (!module.Config.ShouldAutoRotateInstance
+            && !stateMachine.IsBusy
+            && !pendingExitCommand
+            && pendingEntryCommand == null)
+        {
+            return;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (now < nextDailyRoutinesModuleCheck)
+        {
+            return;
+        }
+
+        var status = EnsureDailyRoutinesCommandModules(module);
+        nextDailyRoutinesModuleCheck = now + (status == DailyRoutinesModuleStatus.Ready
+            ? TimeSpan.FromSeconds(5)
+            : TimeSpan.FromMilliseconds(250));
     }
 
     public void OnTerritoryChanged(uint territoryId)
@@ -297,6 +345,8 @@ public sealed class InstanceRotationController
     {
         holdUntil = default;
         stateMachine.Reset();
+        nextPendingCheck = default;
+        dailyRoutinesEnableNoticeShown = false;
         populationProvider.Reset();
         dutyTimerProvider.Reset();
         pendingExitCommand = false;
@@ -394,10 +444,10 @@ public sealed class InstanceRotationController
             provider.GetLeaveCommand()));
     }
 
-    private static bool IsNexusLoaded()
+    private static bool IsDailyRoutinesLoaded()
     {
         return Svc.PluginInterface.InstalledPlugins.Any(plugin =>
-            plugin.InternalName == "WayneComboTimer" && plugin.IsLoaded);
+            plugin.InternalName == "DailyRoutines" && plugin.IsLoaded);
     }
 
     private static void PrepareForTransition(AutomatorModule module)
@@ -461,18 +511,23 @@ public sealed class InstanceRotationController
             return true;
         }
 
-        var status = NexusModuleBridge.EnsureRequiredModules();
-        if (status == NexusModuleStatus.Unavailable)
+        var status = EnsureDailyRoutinesCommandModules(module);
+        if (status == DailyRoutinesModuleStatus.Enabling)
         {
-            pendingExitCommand = false;
-            stateMachine.Fail("nexus_unavailable");
             return false;
         }
 
-        // Re-entry still needs the Nexus HUD entry modules above, so only
+        if (status == DailyRoutinesModuleStatus.Unavailable)
+        {
+            pendingExitCommand = false;
+            stateMachine.Fail("daily_routines_unavailable");
+            return false;
+        }
+
+        // Re-entry still needs the DailyRoutines entry modules above, so only
         // leave once both sides of the rotation are available.
         var leaveProvider = module.Config.InstanceLeaveProvider;
-        if (!leaveProvider.IsLoaded() || !NexusModuleBridge.CanLeave(leaveProvider))
+        if (!leaveProvider.IsLoaded() || !DailyRoutinesModuleBridge.CanLeave(leaveProvider))
         {
             pendingExitCommand = false;
             FailLeaveUnavailable(module);
@@ -488,17 +543,10 @@ public sealed class InstanceRotationController
             stateMachine.Reset();
             return false;
         }
-        if (leaveProvider == InstanceLeaveProvider.NexusHud && !NexusModuleBridge.Call("leave"))
-        {
-            stateMachine.Fail("leave_unavailable");
-            module.Islands.Cancel();
-            Svc.Chat.PrintError("[BOCCHI] Nexus HUD 未能退出副本。");
-            return false;
-        }
         module.Islands.Leaving(DateTimeOffset.UtcNow, smart);
         PrepareForTransition(module);
         Svc.Log.Info($"Sending instance exit: {leaveProvider.GetLeaveCommand()}");
-        if (leaveProvider != InstanceLeaveProvider.NexusHud) Chat.ExecuteCommand(leaveProvider.GetLeaveCommand());
+        Chat.ExecuteCommand(leaveProvider.GetLeaveCommand());
         Svc.Chat.Print(module.T("messages.rotation.exit"));
         return true;
     }
@@ -510,27 +558,15 @@ public sealed class InstanceRotationController
             return true;
         }
 
-        // The settings button can run during Draw. Send IPC only on a framework tick.
-        if (!Svc.Framework.IsInFrameworkUpdateThread)
+        var status = EnsureDailyRoutinesCommandModules(module);
+        if (status == DailyRoutinesModuleStatus.Enabling)
         {
-            if (!entryDispatchScheduled)
-            {
-                entryDispatchScheduled = true;
-                _ = Svc.Framework.RunOnTick(() =>
-                {
-                    entryDispatchScheduled = false;
-                    if (stateMachine.State == InstanceRotationState.WaitingForEntry &&
-                        pendingEntryCommand != null && stateMachine.Deadline > DateTimeOffset.UtcNow)
-                        TryDispatchPendingEntry(module);
-                });
-            }
-            return true;
+            return false;
         }
 
-        var status = NexusModuleBridge.EnsureRequiredModules();
-        if (status == NexusModuleStatus.Unavailable)
+        if (status == DailyRoutinesModuleStatus.Unavailable)
         {
-            stateMachine.Fail("nexus_unavailable");
+            stateMachine.Fail("daily_routines_unavailable");
             pendingEntryCommand = null;
             pendingEntryMessageKey = null;
             Svc.Chat.PrintError(module.T("messages.rotation.entry_unavailable"));
@@ -545,7 +581,7 @@ public sealed class InstanceRotationController
         bool accepted;
         try
         {
-            accepted = NexusModuleBridge.EntryRequest(command) is { } request && NexusModuleBridge.Call(request);
+            accepted = Svc.Commands.ProcessCommand(command);
         }
         catch (Exception ex)
         {
@@ -559,7 +595,8 @@ public sealed class InstanceRotationController
             return false;
         }
         entryCommandDispatchedAt = DateTimeOffset.UtcNow;
-        nextEntryConfirmationAttemptAt = entryCommandDispatchedAt.Value;
+        // Give DR AutoCommence the first opportunity and keep our guarded fallback.
+        nextEntryConfirmationAttemptAt = entryCommandDispatchedAt.Value.AddSeconds(1.5);
         entryConfirmationAttempts = 0;
         Svc.Chat.Print(module.T(messageKey));
         return true;
@@ -567,7 +604,6 @@ public sealed class InstanceRotationController
 
     private void ResetEntryConfirmation()
     {
-        if (entryCommandDispatchedAt.HasValue) NexusModuleBridge.Call("cancel");
         entryCommandDispatchedAt = null;
         nextEntryConfirmationAttemptAt = default;
         entryConfirmationAttempts = 0;

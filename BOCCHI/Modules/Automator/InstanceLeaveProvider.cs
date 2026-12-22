@@ -14,7 +14,7 @@ public enum InstanceLeaveProvider
 {
     Omni,
     XszToolbox,
-    NexusHud,
+    DailyRoutines = 2, // Preserve the serialized selection across the provider change.
 }
 
 public static class InstanceLeaveProviderExtensions
@@ -24,7 +24,7 @@ public static class InstanceLeaveProviderExtensions
         return provider switch
         {
             InstanceLeaveProvider.XszToolbox => "/xsz leaveduty",
-            InstanceLeaveProvider.NexusHud => "/ctleave",
+            InstanceLeaveProvider.DailyRoutines => "/pdr leaveduty",
             _ => "/omni 即刻退本",
         };
     }
@@ -35,7 +35,7 @@ public static class InstanceLeaveProviderExtensions
         return provider switch
         {
             InstanceLeaveProvider.XszToolbox => "/xsz",
-            InstanceLeaveProvider.NexusHud => "/ctleave",
+            InstanceLeaveProvider.DailyRoutines => "/pdr",
             _ => "/omni",
         };
     }
@@ -45,7 +45,7 @@ public static class InstanceLeaveProviderExtensions
         return provider switch
         {
             InstanceLeaveProvider.XszToolbox => "XSZToolbox",
-            InstanceLeaveProvider.NexusHud => "Nexus HUD",
+            InstanceLeaveProvider.DailyRoutines => "DailyRoutines",
             _ => "Omni",
         };
     }
@@ -54,7 +54,6 @@ public static class InstanceLeaveProviderExtensions
     // detected by the command it registers rather than by its manifest.
     public static bool IsLoaded(this InstanceLeaveProvider provider)
     {
-        if (provider == InstanceLeaveProvider.NexusHud) return NexusModuleBridge.Call("canLeave");
         var root = provider.GetRootCommand();
         try
         {

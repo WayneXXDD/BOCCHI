@@ -67,7 +67,7 @@
         },
         "initial_instance_area": {
           "label": "島外啟動時要進入的區域",
-          "tooltip": "在新月島外開啟自動模式時, 透過Nexus HUD申請進入所選區域",
+          "tooltip": "在新月島外開啟自動模式時, 透過DailyRoutines申請進入所選區域",
           "options": {
             "south_horn": "南征之章",
             "north_horn": "北征之章"
@@ -82,7 +82,7 @@
           "tooltip": "自動換島時用哪個插件的即刻退本指令退出目前新月島"
         },
         "test_instance_entry": "測試入島",
-        "test_instance_entry_help": "請先按啟用 Nexus 必要模組，站在幻境村入口 NPC 旁再測試。",
+        "test_instance_entry_help": "站在島外 NPC 旁測試入島. BOCCHI 會視需要啟用 DR 入島指令, 不會更改對話設定.",
         "auto_rotate_instance_leave_help": "使用 {0} 的即刻退本功能 ({1}). 請先在 {0} 手動啟用.",
         "instance_stay_minutes": {
           "label": "島內停留時間 (分鐘)",
@@ -567,9 +567,9 @@
           "exit": "[BOCCHI] 換島: 正在退出目前區域.",
           "entry": "[BOCCHI] 換島: 正在申請重新進入之前的區域.",
           "initial_entry": "[BOCCHI] 自動模式: 正在申請進入設定的新月島區域.",
-          "entry_unavailable": "[BOCCHI] 自動模式已開啟, 但無法申請入島. 請確認Nexus HUD已載入後, 關閉並重新開啟自動模式.",
-          "modules_enabling": "[BOCCHI] 正在自動啟用副本進入所需的 Nexus HUD 模組.",
-          "failed": "[BOCCHI] 換島因超時, Nexus HUD 或所選退本插件不可用而停止. 處理問題後請關閉並重新開啟自動模式.",
+          "entry_unavailable": "[BOCCHI] 自動模式已開啟, 但無法申請入島. 請確認DailyRoutines已載入後, 關閉並重新開啟自動模式.",
+          "modules_enabling": "[BOCCHI] 正在自動啟用副本進入所需的 DailyRoutines 模組.",
+          "failed": "[BOCCHI] 換島因超時, DailyRoutines 或所選退本插件不可用而停止. 處理問題後請關閉並重新開啟自動模式.",
           "leave_unavailable": "[BOCCHI] 換島需要 {0} 的即刻退本 ({1})才能退本, 但沒有偵測到 {0}. 請安裝 {0} 並在其中開啟即刻退本, 或在設定裡換一個退本插件, 然後關閉並重新開啟自動模式."
         },
         "forked_tower_offer_ciphers": "[BOCCHI] 已到達血之塔報名點. 記得去旁邊的祭壇交密文, 自動模式不會代交.",

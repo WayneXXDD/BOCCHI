@@ -223,9 +223,9 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
     {
         var automator = Plugin.Modules.GetModule<AutomatorModule>();
         var snapshot = GetOperationSnapshot(automator);
-        var nexusWidth = NexusButtonWidth();
+        var drWidth = DrButtonWidth();
         var spacing = ImGui.GetStyle().ItemSpacing.X;
-        if (ImGui.GetContentRegionAvail().X < LuminTheme.S(700f) + 2f * (nexusWidth + spacing))
+        if (ImGui.GetContentRegionAvail().X < LuminTheme.S(700f) + 2f * (drWidth + spacing))
         {
             DrawNarrowCommandBar(automator, snapshot);
             return;
@@ -244,7 +244,7 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
             ImGui.TableSetupColumn(
                 "Commands",
                 ImGuiTableColumnFlags.WidthFixed,
-                startWidth + stopWidth + 2f * nexusWidth + 3f * spacing);
+                startWidth + stopWidth + 2f * drWidth + 3f * spacing);
 
             ImGui.TableNextColumn();
             DrawAreaStatus();
@@ -257,7 +257,7 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
             ImGui.SameLine();
             DrawStopAllButton(automator, snapshot, stopWidth);
             ImGui.SameLine();
-            DrawFullNexusButtons(nexusWidth, true);
+            DrawFullDrButtons(drWidth, true);
 
             // Settings and the compact toggle live in the title bar (cog and
             // compress icons). Repeating them here as a gear and a second
@@ -294,14 +294,14 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
         }
 
         var available = ImGui.GetContentRegionAvail().X;
-        var nexusWidth = NexusButtonWidth();
+        var drWidth = DrButtonWidth();
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         DrawAutomatorButton(automator, "FullNarrow", LuminTheme.S(140f));
         ImGui.SameLine();
         DrawStopAllButton(automator, snapshot, LuminTheme.S(108f));
-        if (available >= LuminTheme.S(140f) + LuminTheme.S(108f) + 2f * nexusWidth + 3f * spacing)
+        if (available >= LuminTheme.S(140f) + LuminTheme.S(108f) + 2f * drWidth + 3f * spacing)
             ImGui.SameLine();
-        DrawFullNexusButtons(MathF.Min(available, nexusWidth), available >= 2f * nexusWidth + spacing);
+        DrawFullDrButtons(MathF.Min(available, drWidth), available >= 2f * drWidth + spacing);
         if (!string.IsNullOrWhiteSpace(snapshot.Detail))
         {
             ImGui.PushStyleColor(ImGuiCol.Text, BocchiUi.GetStatusColor(snapshot.State));
@@ -311,19 +311,19 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
         ImGui.Separator();
     }
 
-    private static float NexusButtonWidth() =>
-        MathF.Ceiling(MathF.Max(ImGui.CalcTextSize(EnableNexusLabel).X, ImGui.CalcTextSize(DisableNexusLabel).X)
+    private static float DrButtonWidth() =>
+        MathF.Ceiling(MathF.Max(ImGui.CalcTextSize(EnableDrLabel).X, ImGui.CalcTextSize(DisableDrLabel).X)
             + LuminTheme.S(24f));
 
-    private static void DrawFullNexusButtons(float width, bool inline)
+    private static void DrawFullDrButtons(float width, bool inline)
     {
-        if (LuminWidgets.PrimaryButton(EnableNexusLabel, width: width))
-            SetRequiredNexusModules(true);
+        if (LuminWidgets.PrimaryButton(EnableDrLabel, width: width))
+            SetRequiredDrModules(true);
         if (inline)
             ImGui.SameLine();
-        if (LuminWidgets.PrimaryButton(DisableNexusLabel, width: width,
+        if (LuminWidgets.PrimaryButton(DisableDrLabel, width: width,
                 backgroundOverride: new Vector4(0.58f, 0.20f, 0.18f, 1f), textOverride: LuminTheme.White))
-            SetRequiredNexusModules(false);
+            SetRequiredDrModules(false);
     }
 
     private void DrawCompactCommandBar()
@@ -349,22 +349,44 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
         }
 
         var buttonWidth = MathF.Floor((ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X) / 2f);
-        if (ImGui.Button(EnableNexusLabel, new Vector2(buttonWidth, 0)))
-            SetRequiredNexusModules(true);
+        if (ImGui.Button(EnableDrLabel, new Vector2(buttonWidth, 0)))
+            SetRequiredDrModules(true);
         ImGui.SameLine();
-        if (ImGui.Button(DisableNexusLabel, new Vector2(buttonWidth, 0)))
-            SetRequiredNexusModules(false);
+        if (ImGui.Button(DisableDrLabel, new Vector2(buttonWidth, 0)))
+            SetRequiredDrModules(false);
     }
 
-    private const string EnableNexusLabel = "啟用 Nexus 必要模組";
-    private const string DisableNexusLabel = "停用 Nexus 必要模組";
+    private const string EnableDrLabel = "啟用 DR 必要模組";
+    private const string DisableDrLabel = "停用 DR 必要模組";
 
-    private static void SetRequiredNexusModules(bool enable)
+    private static readonly string[] RequiredDrIds =
+    [
+        "m_2776b38a", // OccultCrescentHelper
+        "m_a3f904ad", // BetterMKDSupportJobList
+        "m_eb1d2b28", // PhantomJobSwitchCommand
+        "m_6f178894", // AutoCommenceDuty
+        "m_9847479d", // LeaveDutyCommand
+        "m_23f455a4", // FieldEntryCommand
+    ];
+
+    private static void SetRequiredDrModules(bool enable)
     {
-        if (!BOCCHI.Modules.Automator.NexusModuleBridge.Call(enable ? "on" : "off"))
-            Svc.Chat.PrintError("[BOCCHI] 操作失敗，請確認 Nexus HUD 版本與模組衝突。");
-        else
-            Svc.Chat.Print(enable ? "[BOCCHI] 已啟用 Nexus 六項模組。" : "[BOCCHI] 已停用 Nexus 六項模組。");
+        var prefix = enable ? "/pdr load " : "/pdr unload ";
+        foreach (var id in RequiredDrIds)
+        {
+            try
+            {
+                if (Svc.Commands.ProcessCommand(prefix + id))
+                    continue;
+                Svc.Chat.PrintError("[BOCCHI] 無法執行 /pdr，請確認 Daily Routines 已啟用。");
+            }
+            catch (Exception ex)
+            {
+                Svc.Log.Error(ex, $"DR command failed: {prefix}{id}");
+                Svc.Chat.PrintError($"[BOCCHI] DR 指令執行失敗 ({id}), 已停止後續指令.");
+            }
+            return;
+        }
     }
 
     private static float CompactMinimumHeight() =>
@@ -785,7 +807,7 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
     private static float CompactCapsuleWidth()
     {
         var spacing = ImGui.GetStyle().ItemSpacing.X;
-        var buttons = MathF.Max(ImGui.CalcTextSize(EnableNexusLabel).X, ImGui.CalcTextSize(DisableNexusLabel).X)
+        var buttons = MathF.Max(ImGui.CalcTextSize(EnableDrLabel).X, ImGui.CalcTextSize(DisableDrLabel).X)
                       + ImGui.GetStyle().FramePadding.X * 2f + LuminTheme.S(6f);
         return MathF.Max(2f * buttons + spacing, LuminWidgets.PillToggleWidth(LongestStateLabel(), T("buttons.expand"))
                + spacing + ImGui.GetFrameHeight() // settings gear
