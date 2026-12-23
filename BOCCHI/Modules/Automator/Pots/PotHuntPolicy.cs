@@ -77,19 +77,26 @@ internal sealed class PotAttendance
 }
 
 // Preserve every compass candidate. Never immediately bounce back to a blocked pad.
-internal sealed class BonusDetour
+internal sealed class PotBearingDetour
 {
     private Vector3? first;
     private int changes;
-    internal bool Redirect(Queue<Vector3> pads, Vector3 player, int retries, TimeSpan remaining)
+    internal static bool MoveOn(int count, float distance, int retries, bool circling) =>
+        count > 1 && distance > PotTreasureFilter.RevealSpotTolerance && retries >= (circling ? 2 : 3);
+
+    internal bool Redirect(Queue<Vector3> pads, Vector3 player, int retries, TimeSpan remaining,
+        bool primary = false, bool circling = false)
     {
-        if (retries < 3 || changes >= 2 || pads.Count < 2 || remaining.TotalSeconds < 45) return false;
+        int threshold = !primary ? 3 : circling ? 1 : 2;
+        if (retries < threshold || changes >= 2 || pads.Count < 2 || remaining.TotalSeconds < 45) return false;
         var blocked = pads.Peek();
+        if (primary && (blocked == first ||
+            PotTreasureFilter.Distance2D(player, blocked) <= PotTreasureFilter.RevealSpotTolerance)) return false;
         var forward = new Vector2(blocked.X - player.X, blocked.Z - player.Z);
         if (forward.LengthSquared() < 1 || !float.IsFinite(forward.LengthSquared())) return false;
         var length = forward.Length();
         var cosLimit = length * 0.9396926f; // At least 20 degrees away from the blocked line.
-        var best = length + 200f;
+        var best = length + (primary ? 150f : 200f);
         Vector3? choice = null;
         foreach (var pad in pads)
         {

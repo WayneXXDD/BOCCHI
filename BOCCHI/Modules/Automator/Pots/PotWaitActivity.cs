@@ -28,14 +28,15 @@ public sealed class PotWaitActivity : Activity
     private readonly Func<bool> stillWanted;
 
     private readonly Vector3 standPosition;
+    private readonly bool closeStand;
     private Vector3? projectedStand;
 
-    // The mesh may round a valid ring position onto a nearby tile outside 32y.
+    // The mesh may round a valid ring position onto a nearby tile outside its radius.
     // Only accept that specific destination, on the same floor, within a bounded margin.
-    internal static bool Arrived(Vector3 player, Vector3 center, Vector3? projected)
+    internal static bool Arrived(Vector3 player, Vector3 center, Vector3? projected, bool closeStand = false)
     {
         var distance = PotTreasureFilter.Distance2D(player, center);
-        return distance <= PrepositionMaxRadius ||
+        return distance <= (closeStand ? CloseStandRadius : PrepositionMaxRadius) ||
                (distance <= PrepositionMaxRadius + 8f && projected is { } point &&
                 PotTreasureFilter.Distance2D(point, center) <= PrepositionMaxRadius + 8f &&
                 PotPadRoute.Near(player, point, 2f, 2f));
@@ -56,12 +57,13 @@ public sealed class PotWaitActivity : Activity
         // participating; a pot wait never fights.
         state = ActivityState.Idle;
         var player = Svc.Objects.LocalPlayer?.Position ?? pot.Center;
-        standPosition = GetStandPosition(pot.Center, player, Random.Shared.NextSingle(), Random.Shared.NextSingle());
+        closeStand = module.Config.ShouldFarmPotChests && module.RunMode != AutomatorRunMode.Completionist;
+        standPosition = GetStandPosition(pot.Center, player, Random.Shared.NextSingle(), Random.Shared.NextSingle(), closeStand);
         handlers[ActivityState.WaitingForPot] = GetWaitingChain;
         var travel = handlers[ActivityState.Pathfinding];
         handlers[ActivityState.Pathfinding] = states =>
         {
-            if (!Arrived(Player.Position, pot.Center, projectedStand))
+            if (!Arrived(Player.Position, pot.Center, projectedStand, closeStand))
                 return travel(states);
             if (IsNavigationActive()) vnav.Stop();
             state = ActivityState.WaitingForPot;
@@ -71,19 +73,27 @@ public sealed class PotWaitActivity : Activity
 
     public uint PotFateId => pot.Id;
 
+    private const float CloseStandRadius = 16f;
+
     /// <summary>
     /// A random point 12-32 yalms from the pot, or the player's own position
     /// when they already stand in that ring.
     /// </summary>
     public static Vector3 GetStandPosition(Vector3 potCenter, Vector3 from, float rangeRoll, float angleRoll)
+        => GetStandPosition(potCenter, from, rangeRoll, angleRoll, false);
+
+    // Stand on the inner edge of the same ring when hunting coffers. In short
+    // encounters a 32y wait can spend much of the fight on another approach.
+    internal static Vector3 GetStandPosition(Vector3 potCenter, Vector3 from, float rangeRoll, float angleRoll, bool closeStand)
     {
         var distance = PotTreasureFilter.Distance2D(from, potCenter);
-        if (distance is >= PrepositionMinRadius and <= PrepositionMaxRadius)
+        var maximum = closeStand ? CloseStandRadius : PrepositionMaxRadius;
+        if (distance >= PrepositionMinRadius && distance <= maximum)
         {
             return from;
         }
 
-        var range = PrepositionMinRadius + rangeRoll * (PrepositionMaxRadius - PrepositionMinRadius);
+        var range = PrepositionMinRadius + rangeRoll * (maximum - PrepositionMinRadius);
         var angle = angleRoll * MathF.PI * 2f;
         return potCenter + new Vector3(MathF.Cos(angle) * range, 0f, MathF.Sin(angle) * range);
     }
@@ -101,7 +111,7 @@ public sealed class PotWaitActivity : Activity
     protected override Vector3 GetPosition()
     {
         var floor = vnav.FindPointOnFloor(standPosition with { Y = pot.Center.Y + 10f }, false, 8f);
-        projectedStand = floor;
+        projectedStand = floor ?? (closeStand ? standPosition : (Vector3?)null);
         return floor ?? standPosition;
     }
 
@@ -132,7 +142,7 @@ public sealed class PotWaitActivity : Activity
                 return true;
             }
 
-            if (Arrived(Player.Position, pot.Center, projectedStand))
+            if (Arrived(Player.Position, pot.Center, projectedStand, closeStand))
             {
                 if (module.Config.StayMountedWhileWaiting)
                 {

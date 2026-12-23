@@ -412,6 +412,24 @@ public class Automator
                 return;
             }
 
+            // The pre-positioned player may enter the pot between selection and
+            // the first route. Reuse the normal exact-FATE join in that window.
+            if (Activity is FateActivity { state: ActivityState.Idle or ActivityState.Pathfinding } pending &&
+                module.RunMode != AutomatorRunMode.Completionist && PotZoneData.IsPotFate(pending.data.Id) &&
+                states.GetState() == State.InFate && Svc.Objects.LocalPlayer is { } player &&
+                PotParticipation.CanJoinHere(module.Config.ShouldFarmPotChests, module.Config.StopAfterReturn,
+                    module.Config.ShouldDelayFates, pending.data.Id, Svc.ClientState.TerritoryType, player.Position) &&
+                FindCurrentFate(module, lifestream, vnav) is { } joined)
+            {
+                if (joined.HasParticipated && joined.data.Id == pending.data.Id)
+                {
+                    pending.Dispose();
+                    Activity = joined;
+                    Svc.Log.Debug($"[Pots] Already inside FATE {joined.data.Id}, skipping redundant travel.");
+                }
+                else joined.Dispose();
+            }
+
             var chain = Activity.GetChain(states);
             if (chain == null)
             {

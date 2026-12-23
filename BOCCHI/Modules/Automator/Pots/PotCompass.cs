@@ -12,6 +12,9 @@ public sealed class PotCompass
     private readonly record struct Reading(Vector3 From, float Bearing, PotHintDistance Range);
     private readonly List<Reading> history = new(10);
     private readonly List<Vector3> searched = new(10);
+    private Dictionary<Vector3, Vector3>? blocked;
+    private bool retried;
+    private bool closeProbeTried;
     private int probes;
 
     public bool Recovered { get; private set; }
@@ -47,14 +50,91 @@ public sealed class PotCompass
         return support;
     }
 
+    // Keep only static pads skipped for a route failure. Missing meshes, empty
+    // chests and repeated probes must not re-enter the candidate queue.
+    internal void RememberBlocked(Vector3 pad, Vector3 from)
+    {
+        if (!retried) (blocked ??= new())[pad] = from;
+    }
+
+    private int Matches(Vector3 point)
+    {
+        int count = 0;
+        foreach (var h in history)
+            if (AngleDelta(Bearing(h.From, point), h.Bearing) <= OctantTolerance + 3f &&
+                FitsDistance(Distance2D(h.From, point), h.Range))
+                count++;
+        return count;
+    }
+
+    // Input is already sorted nearest-first and excludes skipped/visited pads.
+    // Preserve that order for ties and for pads without corroboration.
+    internal List<Vector3> PrioritizeFallback(List<Vector3> pads) =>
+        history.Count < 2 ? pads : pads.OrderByDescending(p => Math.Max(0, Matches(p) - 1)).ToList();
+
+    private Vector3? Probe(Vector3 from, float angle, float length, Func<Vector3, Vector3?> project)
+    {
+        var radians = angle * MathF.PI / 180f;
+        var seed = from + new Vector3(MathF.Sin(radians), 0, -MathF.Cos(radians)) * length;
+        if (project(seed) is not { } point || !float.IsFinite(point.LengthSquared())
+            || Distance2D(point, seed) > 2f || MathF.Abs(point.Y - from.Y) > 4f
+            || Visited(point) || Distance2D(from, point) <= PotApproach.Reach)
+            return null;
+        LocalProbe = true;
+        return point;
+    }
+
+    private List<Vector3> Recover(List<Vector3> ranked, List<Vector3> fresh, PotHintDirection direction,
+        TimeSpan remaining, Func<Vector3, Vector3?> project)
+    {
+        var (from, angle, range) = history[^1];
+        bool Fits(Vector3 p) => FitsDistance(Distance2D(from, p), range);
+        if (ranked.Any(p => Fits(p) && Matches(p) >= 2)) return ranked;
+
+        Recovered = true;
+        var alternatives = Narrow(fresh.Where(Fits), from, direction, range, OctantTolerance);
+        if (alternatives.Any(p => Matches(p) >= 2)) return alternatives;
+
+        // One new approach per chest, from a materially different position,
+        // only if the most recent reading and a majority support the pad.
+        if (!retried && blocked is { } failed && remaining.TotalSeconds > 45)
+        {
+            var retries = Narrow(failed.Keys.Where(p => !Visited(p) && Fits(p) &&
+                Distance2D(from, failed[p]) >= 60 && Matches(p) * 2 > history.Count),
+                from, direction, range, OctantTolerance);
+            if (retries.Count > 0)
+            {
+                retried = true;
+                return [retries.OrderByDescending(Matches).First()];
+            }
+        }
+
+        if (alternatives.Count > 0) return alternatives;
+        if (range != PotHintDistance.Close) return ranked;
+        var nearby = Narrow(fresh.Where(Fits), from, direction, range, WideTolerance);
+        if (nearby.Count > 0) return nearby;
+        if (!closeProbeTried && remaining.TotalSeconds > 30)
+        {
+            closeProbeTried = true;
+            if (Probe(from, angle, 20, project) is { } point) return [point];
+        }
+        return ranked;
+    }
+
     public List<Vector3> Select(List<Vector3> available, IEnumerable<Vector3> candidates, Vector3 from,
         PotHintDirection direction, PotHintDistance range, bool confirmed, TimeSpan remaining,
         Func<Vector3, Vector3?> project)
+        => Select(available, candidates, from, direction, range, confirmed, remaining, project, false);
+
+    internal List<Vector3> Select(List<Vector3> available, IEnumerable<Vector3> candidates, Vector3 from,
+        PotHintDirection direction, PotHintDistance range, bool confirmed, TimeSpan remaining,
+        Func<Vector3, Vector3?> project, bool recoverConflicts)
     {
         LocalProbe = false;
         Recovered = false;
         var bearing = HintBearing(direction);
-        if (confirmed && bearing.HasValue && !Visited(from))
+        var newReading = confirmed && !Visited(from);
+        if (newReading && bearing.HasValue)
         {
             searched.Add(from);
             history.Add(new Reading(from, bearing.Value, range));
@@ -79,23 +159,22 @@ public sealed class PotCompass
             if (ranked.Count == 0 && confirmed && probes < 3)
             {
                 // A recorded pad may be a few yalms off. Only probe on the local mesh.
-                var radians = angle * MathF.PI / 180f;
-                var step = new Vector3(MathF.Sin(radians), 0, -MathF.Cos(radians));
                 foreach (float length in new float[] { 6f, 12f, 17f })
                 {
-                    var seed = from + step * length;
-                    if (project(seed) is not { } point || !float.IsFinite(point.LengthSquared())
-                        || Distance2D(point, seed) > 2f || MathF.Abs(point.Y - from.Y) > 4f
-                        || Visited(point) || Distance2D(from, point) <= PotApproach.Reach)
-                        continue;
+                    if (Probe(from, angle, length, project) is not { } point) continue;
                     probes++;
-                    LocalProbe = true;
                     return [point];
                 }
             }
             if (ranked.Count == 0)
                 return fresh.Where(p => Distance2D(from, p) <= 22f).OrderBy(p => Distance2D(from, p)).ToList();
         }
+
+        // A bearing alone can send us hundreds of yalms away after a Close
+        // reading. Re-open the filtered pool only if independent hints disagree.
+        if (recoverConflicts && newReading && history.Count >= 2 && bearing.HasValue &&
+            range is PotHintDistance.Close or PotHintDistance.Far or PotHintDistance.BeyondFar)
+            ranked = Recover(ranked, fresh, direction, remaining, project);
 
         if (ranked.Count == 0)
             ranked = Narrow(fresh, from, direction, range, WideTolerance);

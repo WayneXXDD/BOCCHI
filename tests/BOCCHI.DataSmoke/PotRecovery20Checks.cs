@@ -94,12 +94,12 @@ internal static class PotRecovery20Checks
         var southPads = PotZoneData.GetRerollPads(south);
         var pads = new Queue<Vector3>(new[] { southPads[9], southPads[13], southPads[11] });
         var old = pads.ToHashSet();
-        var detour = new BonusDetour();
+        var detour = new PotBearingDetour();
         var time = TimeSpan.FromMinutes(5);
         check(!detour.Redirect(pads, origin, 2, time) && !detour.Redirect(pads, origin, 3, TimeSpan.FromSeconds(44)),
             "Keep existing retry and deadline");
         var pair = new Queue<Vector3>(new[] { southPads[9], southPads[13] });
-        var pairChoice = new BonusDetour();
+        var pairChoice = new PotBearingDetour();
         check(pairChoice.Redirect(pair, origin, 3, time) && pair.Peek() == southPads[13] &&
             !pairChoice.Redirect(pair, origin, 3, time), "16:10 two directions separated by 22.86 degrees, no bounce");
         check(detour.Redirect(pads, origin, 3, time) && pads.Peek() == southPads[11] && pads.Last() == southPads[9],
@@ -107,7 +107,7 @@ internal static class PotRecovery20Checks
         check(detour.Redirect(pads, origin, 3, time) && pads.Peek() == southPads[13] &&
             !detour.Redirect(pads, origin, 3, time) && pads.Count == old.Count && old.SetEquals(pads), "Bounded, no bounce, preserve pads");
         var same = new Queue<Vector3>(new[] { Vector3.UnitX * 20, Vector3.UnitX * 40, Vector3.UnitZ * 250 });
-        check(!new BonusDetour().Redirect(same, Vector3.Zero, 3, time) && same.Count == 3, "No same corridor or huge diversion");
+        check(!new PotBearingDetour().Redirect(same, Vector3.Zero, 3, time) && same.Count == 3, "No same corridor or huge diversion");
         Console.WriteLine("Pot recovery 20: rotation, return, 480 landing combinations, attendance and bonus detours passed.");
     }
 }

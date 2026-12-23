@@ -40,8 +40,16 @@ public readonly record struct PotContext(
             {
                 var filter = departure && config.PotSkipLate && module.RunMode != AutomatorRunMode.Completionist &&
                              config.ShouldFarmPotChests;
-                if (!filter || !Late(filter, module.automator.Activity?.data.Id == livePot, remaining, liveFate.Progress) ||
-                    (Svc.Objects.LocalPlayer is { } player &&
+                var committed = module.automator.Activity?.data.Id == livePot;
+                var late = filter && Late(filter, committed, remaining, liveFate.Progress);
+                if (filter && !committed && !late && liveFate.Progress is >= 65 and < 90 &&
+                    Svc.Objects.LocalPlayer is { } traveler && module.TryGetModule<FatesModule>(out var source) &&
+                    source != null && source.fates.TryGetValue(livePot, out var tracked))
+                {
+                    late = PotParticipation.TooLateToDepart(filter, committed, livePot, Svc.ClientState.TerritoryType,
+                        traveler.Position, liveFate.Radius, liveFate.Progress, tracked.Progress, now);
+                }
+                if (!late || (Svc.Objects.LocalPlayer is { } player &&
                      PotTreasureFilter.Distance2D(player.Position, liveFate.Position) <= liveFate.Radius))
                     startable = livePot;
             }
