@@ -1,11 +1,14 @@
 ﻿using BOCCHI.ActionHelpers;
 using BOCCHI.Data;
 using BOCCHI.Enums;
+using BOCCHI.Modules.Automator.Pots;
 using BOCCHI.Modules.Fates;
 using BOCCHI.Modules.StateManager;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Types;
 using ECommons.Automation.NeoTaskManager;
 using ECommons.DalamudServices;
+using ECommons.GameFunctions;
 using ECommons.GameHelpers;
 using ECommons.Throttlers;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
@@ -13,6 +16,7 @@ using Ocelot.IPC;
 using System;
 using System.Linq;
 using System.Numerics;
+using FateManager = FFXIVClientStructs.FFXIV.Client.Game.Fate.FateManager;
 
 namespace BOCCHI.Modules.Automator;
 
@@ -93,6 +97,31 @@ public static class FateNavigationPolicy
 public class FateActivity(EventData data, Lifestream lifestream, VNavmesh vnav, AutomatorModule module, Fate fate)
     : Activity(data, lifestream, vnav, module)
 {
+    private readonly bool isPot = PotZoneData.IsPotFate(fate.Id);
+
+    internal bool UsesPotEntry => isPot && PotEntry.Enabled(module.RunMode, module.Config.ShouldFarmPotChests,
+        module.Config.DirectRsrControl, module.Config.StopAfterReturn, module.Config.ShouldDelayFates);
+
+    internal unsafe bool HasReadyPotTarget(StateManagerModule states, bool early)
+    {
+        if (!module.IsEnabled || module.RunState != AutomatorRunState.Running || Player.IsDead ||
+            (early && (states.GetState() != State.InFate || Player.IsCasting)) ||
+            Svc.Targets.Target is not IBattleNpc { IsDead: false, IsTargetable: true, CurrentHp: > 0 } enemy ||
+            !enemy.IsHostile() || !IsActivityTarget(enemy))
+            return false;
+
+        var manager = FateManager.Instance();
+        var current = manager == null ? 0u : (uint)manager->GetCurrentFateId();
+        if (!PotEntry.CanEngage(data.Id, Svc.ClientState.TerritoryType, current,
+                Vector3.Distance(Player.Position, enemy.Position), enemy.HitboxRadius,
+                FateNavigationPolicy.ResolveEngagementRange(data, module.Config.EngagementRange), early))
+            return false;
+
+        // Re-read the live row on handoff. The tracked FATE can outlive the last enemy.
+        var live = Svc.Fates.FirstOrDefault(row => row.FateId == data.Id);
+        return live != null && PotEntry.IsLive(live.State == Dalamud.Game.ClientState.Fates.FateState.Running, live.Progress);
+    }
+
     protected override TaskManagerTask GetPathfindingWatcher(StateManagerModule states)
     {
         var lastTargetPos = Vector3.Zero;
@@ -154,7 +183,16 @@ public class FateActivity(EventData data, Lifestream lifestream, VNavmesh vnav, 
                 // restart movement after the dismount request.
                 if (inEngagementRange)
                 {
-                    StopAtArrivalAndTryDismount("Fate.ArrivalDismount");
+                    if (UsesPotEntry && HasReadyPotTarget(states, early: true))
+                    {
+                        // Cancel pending paths too. Share one throttle with the participation
+                        // chain so that the following tick cannot toggle the mount again.
+                        BOCCHI.Pathfinding.AggroAvoidanceNavigation.Stop(vnav);
+                        RetryArrivalDismount("Participating.ArrivalDismount");
+                        if (!Svc.Condition[ConditionFlag.Mounted])
+                            TryStartPotRotation(this, states, early: true);
+                    }
+                    else StopAtArrivalAndTryDismount("Fate.ArrivalDismount");
 
                     Svc.Log.Info(
                         $"FATE arrival confirmed at target: {GetName()}, " +

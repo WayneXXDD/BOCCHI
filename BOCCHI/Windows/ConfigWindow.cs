@@ -365,6 +365,9 @@ public class ConfigWindow(Plugin primaryPlugin, Config config) : OcelotConfigWin
         var until = cycle.PredictedNextSpawnAt - DateTimeOffset.UtcNow;
         if (cycle.HasPredictedNextPot && until > TimeSpan.Zero)
             next += $" ({(int)until.TotalMinutes:D2}:{until.Seconds:D2})";
+        static string Ratio(int count, int attempts) =>
+            attempts > 0 ? $"{count}/{attempts} ({100d * count / attempts:F1}%)" : "--";
+        var wait = today.WaitSamples > 0 ? $"{today.WaitSeconds / 60d / today.WaitSamples:F1} min ({today.WaitSamples})" : "--";
         var wins = today.Opened - today.Bonus;
         var finished = wins + today.Failed;
         var percent = finished > 0 ? $"{100d * wins / finished:F1}%" : "--";
@@ -375,6 +378,10 @@ public class ConfigWindow(Plugin primaryPlugin, Config config) : OcelotConfigWin
         if (journal.Yesterday is { } yesterday)
             ImGui.TextUnformatted($"{module.T("config.pot_yesterday.label")}  {yesterday.Opened} / {yesterday.Failed}    {module.T("config.pot_bonus_count.label")}  {yesterday.Bonus}");
         ImGui.TextUnformatted($"{module.T("config.pot_moves.label")}  {today.Same + today.Different} / {today.Same} / {today.Different}");
+        ImGui.TextUnformatted($"{module.T("config.pot_early_rate.label")}  {Ratio(today.EarlyWins, today.EarlyAttempts)}");
+        ImGui.TextUnformatted($"{module.T("config.pot_failed_details.label")}  {today.NoBuff} / {today.UnopenedReveal}");
+        ImGui.TextUnformatted($"{module.T("config.pot_switch_wait.label")}  {wait}");
+        ImGui.TextUnformatted($"{module.T("config.pot_bonus_rate.label")}  {Ratio(today.BonusWins, today.BonusAttempts)}");
         if (today.Failed > 0) ImGui.TextWrapped(today.LastFailure);
         var goal = cfg.PotGoal;
         ImGui.SetNextItemWidth(LuminTheme.S(160));

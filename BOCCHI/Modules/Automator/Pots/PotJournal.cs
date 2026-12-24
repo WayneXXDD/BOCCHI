@@ -30,6 +30,15 @@ internal sealed class PotDay
     public int Same { get; set; }
     public int Different { get; set; }
     public int Seconds { get; set; }
+    // These denominators start with the first observed outcome after the upgrade.
+    public int EarlyAttempts { get; set; }
+    public int EarlyWins { get; set; }
+    public int NoBuff { get; set; }
+    public int UnopenedReveal { get; set; }
+    public int BonusAttempts { get; set; }
+    public int BonusWins { get; set; }
+    public int WaitSamples { get; set; }
+    public long WaitSeconds { get; set; }
     public string LastFailure { get; set; } = "";
 }
 
@@ -41,6 +50,9 @@ internal sealed class PotJournal
     private DateTime nextDay;
     private DateTimeOffset lastTick;
     private int unsaved;
+    private DateTimeOffset? arrivedAt;
+    private DateTimeOffset atStand, lastEarlyLive;
+    private uint waitingFor, earlyFate;
     private bool dirty;
     private volatile bool writeFailed;
     public bool Error { get; private set; }
@@ -85,6 +97,7 @@ internal sealed class PotJournal
         SelectDay(now.LocalDateTime);
         if (!running)
         {
+            ClearVisit();
             lastTick = default;
             if (dirty) Save();
             return;
@@ -103,22 +116,100 @@ internal sealed class PotJournal
         if (++unsaved >= 60) Save();
     }
 
-    public void Finish(DateTimeOffset now, bool opened, string reason, bool bonus = false)
+    internal void ClearVisit()
+    {
+        arrivedAt = null;
+        ClearStand();
+    }
+
+    internal void ClearStand() => waitingFor = earlyFate = 0;
+
+    // The existing 500ms attendance tick samples arrival, never a navigation request.
+    internal void Sample(DateTimeOffset now, uint live, uint standing)
+    {
+        if (live == 0)
+        {
+            if (standing != 0)
+            {
+                waitingFor = standing;
+                atStand = now;
+                earlyFate = 0;
+            }
+            else
+            {
+                waitingFor = 0;
+                // Keep the match for the short disappearance grace used by PotAttendance.
+                if (earlyFate != 0 && now - lastEarlyLive > TimeSpan.FromSeconds(10))
+                    earlyFate = 0;
+            }
+            return;
+        }
+
+        if (waitingFor == live && now >= atStand && now - atStand <= TimeSpan.FromSeconds(2))
+            earlyFate = live;
+        else if (earlyFate != live || now - lastEarlyLive > TimeSpan.FromSeconds(10)) earlyFate = 0;
+        if (earlyFate != 0) lastEarlyLive = now;
+        waitingFor = 0;
+
+        if (arrivedAt is not { } at) return;
+        arrivedAt = null;
+        if (now < at) return;
+        SelectDay(now.LocalDateTime);
+        Today.WaitSamples++;
+        Today.WaitSeconds += (long)(now - at).TotalSeconds;
+        dirty = true;
+    }
+
+    internal bool TakeEarly(uint fate)
+    {
+        var early = fate != 0 && earlyFate == fate;
+        ClearStand();
+        return early;
+    }
+
+    internal void BonusMiss(DateTimeOffset now)
     {
         SelectDay(now.LocalDateTime);
-        if (opened) { Today.Opened++; Total++; if (bonus) Today.Bonus++; }
+        Today.BonusAttempts++;
+        dirty = true;
+        Save();
+    }
+
+    public void Finish(DateTimeOffset now, bool opened, string reason, bool bonus = false,
+        bool early = false, bool noBuff = false, bool unopenedReveal = false)
+    {
+        SelectDay(now.LocalDateTime);
+        if (early && !bonus)
+        {
+            Today.EarlyAttempts++;
+            if (opened) Today.EarlyWins++;
+        }
+        if (opened)
+        {
+            Today.Opened++;
+            Total++;
+            if (bonus)
+            {
+                Today.Bonus++;
+                Today.BonusAttempts++;
+                Today.BonusWins++;
+            }
+        }
         else
         {
             Today.Failed++;
+            if (noBuff) Today.NoBuff++;
+            else if (unopenedReveal) Today.UnopenedReveal++;
             Today.LastFailure = now.LocalDateTime.ToString("HH:mm") + " " + reason;
         }
         dirty = true;
         Save();
     }
 
-    internal void RecordMiss(DateTimeOffset now, bool selected)
+    internal void RecordMiss(DateTimeOffset now, bool selected, uint fate = 0)
     {
         SelectDay(now.LocalDateTime);
+        if (TakeEarly(fate)) Today.EarlyAttempts++;
         if (selected) Today.NotJoined++;
         else Today.Missed++;
         dirty = true;
@@ -128,6 +219,8 @@ internal sealed class PotJournal
     public void Rotation(DateTimeOffset now, bool same)
     {
         SelectDay(now.LocalDateTime);
+        arrivedAt = now;
+        ClearStand();
         if (same) Today.Same++;
         else Today.Different++;
         dirty = true;

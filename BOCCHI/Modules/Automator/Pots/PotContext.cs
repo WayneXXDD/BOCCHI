@@ -1,6 +1,8 @@
 using BOCCHI.Modules.CeCrowdsource;
+using BOCCHI.Modules.CriticalEncounters;
 using BOCCHI.Modules.Fates;
 using ECommons.DalamudServices;
+using FFXIVClientStructs.FFXIV.Client.Game.InstanceContent;
 using System;
 using System.Linq;
 
@@ -15,6 +17,27 @@ public readonly record struct PotContext(
     bool PotWorkEnabled)
 {
     public bool HasStartableLivePot => StartableLivePot != null;
+    internal bool IsWaitEstimate { get; init; }
+
+    // Called only for the idle pre-position activity and its validity check.
+    // Cutoffs, live participation, UI timers and rotation use Capture unchanged.
+    internal static PotContext CaptureForWait(AutomatorModule module)
+    {
+        var context = Capture(module);
+        var config = module.Config;
+        var potsOnly = module.RunMode == AutomatorRunMode.PotsAndTreasure;
+        if (context.LivePot != 0 || context.Cycle.HasKnownAnchor || !module.SmartPots ||
+            (!potsOnly && (!config.ShouldDoFates || !config.ShouldPrepositionToPots))) return context;
+
+        var id = module.Islands.Current;
+        if (id.Territory != Svc.ClientState.TerritoryType ||
+            module.Islands.WaitEstimate(id, context.Now, config.PotSpawnLeadMinutes) is not { } estimate ||
+            id.Server != CeZoneServerId.Current || (!potsOnly && (!IsPotWanted(config, estimate.PredictedNextPotFateId)
+                || module.Islands.WaitGate.ShouldYield(module, Environment.TickCount64))))
+            return context;
+
+        return context with { Cycle = estimate, PotWorkEnabled = true, IsWaitEstimate = true };
+    }
 
     internal static long ReturnDelay(int seconds) => Math.Clamp(seconds, 10, 600) * 1000L;
 
@@ -119,5 +142,84 @@ public readonly record struct PotContext(
                 DateTimeOffset.FromUnixTimeSeconds(newest.LastSpawnedAt),
                 now);
         }
+    }
+}
+
+// Only a speculative wait in Full mode can yield here. Read existing managed
+// trackers at most twice a second, including while the wait chain is running.
+internal sealed class PotWaitGate
+{
+    private long next;
+    private bool alternative;
+
+    internal void Reset()
+    {
+        next = 0;
+        alternative = false;
+    }
+
+    internal bool ShouldYield(AutomatorModule module, long tick)
+        => ShouldYield(module, tick, HasAlternative);
+
+    internal bool ShouldYield<T>(T source, long tick, Func<T, bool> hasAlternative)
+    {
+        if (tick >= next)
+        {
+            next = tick + 500;
+            alternative = hasAlternative(source);
+        }
+        return alternative;
+    }
+
+    private static bool HasAlternative(AutomatorModule module)
+    {
+        var cfg = module.Config;
+        if (module.TryGetModule<FatesModule>(out var fates) && fates != null)
+            foreach (var fate in fates.fates.Values)
+                if (WantsFate(cfg, fate.Id, fate.CurrentProgress)) return true;
+
+        if (!cfg.ShouldDoCriticalEncounters ||
+            !module.TryGetModule<CriticalEncountersModule>(out var ce) || ce == null) return false;
+        // The normal selector checks enabled IDs, transit and registration
+        // time. Avoid asking for its config map when registration is closed.
+        foreach (var ev in ce.CriticalEncounters.Values)
+            if (ev.EventType < 4 && ev.State == DynamicEventState.Register)
+                return Automator.TryFindStartableCriticalEncounter(module, ce, out _, out _);
+        return false;
+    }
+
+    // FatesMap constructs a full dictionary on each access. Only check the
+    // live event's switch. Tracker membership, not the unreliable North timer,
+    // determines liveness just like the normal FATE selector.
+    internal static bool WantsFate(AutomatorConfig cfg, uint id, byte progress)
+    {
+        if (progress >= 100 || FateSelectionPolicy.ShouldSkipByProgress(cfg.MaxFateProgressPercent, progress))
+            return false;
+        return id switch
+        {
+            1962 => cfg.ShouldDoRoughWaters,
+            1963 => cfg.ShouldDoTheGoldenGuardian,
+            1964 => cfg.ShouldDoKingOfTheCrescent,
+            1965 => cfg.ShouldDoTheWingedTerror,
+            1966 => cfg.ShouldDoAnUnendingDuty,
+            1967 => cfg.ShouldDoBrainDrain,
+            1968 => cfg.ShouldDoADelicateBalance,
+            1969 => cfg.ShouldDoSwornToSoil,
+            1970 => cfg.ShouldDoAPryingEye,
+            1971 => cfg.ShouldDoFatalAllure,
+            1972 => cfg.ShouldDoServingDarkness,
+            2074 => cfg.ShouldDoNorthHornFate2074,
+            2075 => cfg.ShouldDoNorthHornFate2075,
+            2076 => cfg.ShouldDoNorthHornFate2076,
+            2077 => cfg.ShouldDoNorthHornFate2077,
+            2078 => cfg.ShouldDoNorthHornFate2078,
+            2079 => cfg.ShouldDoNorthHornFate2079,
+            2080 => cfg.ShouldDoNorthHornFate2080,
+            2081 => cfg.ShouldDoNorthHornFate2081,
+            2082 => cfg.ShouldDoNorthHornFate2082,
+            2083 => cfg.ShouldDoNorthHornFate2083,
+            2084 => cfg.ShouldDoNorthHornFate2084,
+            _ => false,
+        };
     }
 }

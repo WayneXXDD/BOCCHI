@@ -87,30 +87,36 @@ public class AutomatorModule : Module
             Svc.Condition[ConditionFlag.BetweenAreas] || Svc.Condition[ConditionFlag.BetweenAreas51])
         {
             Attendance.Reset();
+            Journal.ClearStand();
             return;
         }
 
         var live = potCycles.Get(zone).CurrentActivePotFateId;
+        var now = DateTimeOffset.UtcNow;
+        var atStand = live == 0 && automator.Activity is PotWaitActivity wait &&
+                      Svc.Objects.LocalPlayer is { } player && wait.AtStand(player.Position) ? wait.PotFateId : 0u;
+        Journal.Sample(now, live, atStand);
         if (live != 0 && ((automator.Activity is { } work && work is not PotWaitActivity &&
             (work is not FateActivity || work.data.Id != live)) ||
             (automator.PotFarm is { } hunt && hunt.FateId != live)))
         {
             Attendance.Reset();
+            Journal.ClearStand();
             return;
         }
         if (live != 0 && RunMode != AutomatorRunMode.PotsAndTreasure &&
             (!Config.ShouldDoFates || !PotContext.IsPotWanted(Config, live)))
         {
             Attendance.Reset();
+            Journal.ClearStand();
             return;
         }
         var activity = automator.Activity as FateActivity;
-        var now = DateTimeOffset.UtcNow;
         var missed = Attendance.Observe(now, live, activity?.data.Id ?? 0,
             activity?.HasParticipated == true, out var selected);
         if (automator.PotFarm is { } farm) Attendance.Joined(farm.FateId);
         if (missed == 0 || automator.PotFarm?.FateId == missed || PotChestFarm.HasCacheMe()) return;
-        Journal.RecordMiss(now, selected);
+        Journal.RecordMiss(now, selected, missed);
         Svc.Log.Info($"[Pots] Missed live FATE {missed}, selected={selected}, no participation confirmed.");
     }
     internal bool SmartPots => Config.PotRotation && Config.ShouldAutoRotateInstance &&
@@ -126,11 +132,11 @@ public class AutomatorModule : Module
         journalLoaded = true;
     }
 
-    internal void CountPot(DateTimeOffset now, bool opened, string reason, bool bonus = false)
+    internal void CountPot(DateTimeOffset now, PotChestFarm farm, bool opened, string reason)
     {
         if (!Config.PotStatistics) return;
         LoadJournal();
-        Journal.Finish(now, opened, reason, bonus);
+        Journal.Finish(now, opened, reason, farm.OpenedBonus, farm.ArrivedEarly, farm.MissedReward, farm.UnopenedReveal);
     }
 
     private void UpdatePotIsland()
@@ -375,6 +381,7 @@ public class AutomatorModule : Module
     public override void OnTerritoryChanged(uint id)
     {
         Attendance.Reset();
+        Journal.ClearVisit();
         Islands.TerritoryChanged(potCycles, id);
         acceptIslandAfter = DateTimeOffset.UtcNow.AddSeconds(3);
         directRsr.Update(false, Environment.TickCount64);

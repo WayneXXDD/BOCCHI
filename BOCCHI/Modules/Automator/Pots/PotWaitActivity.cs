@@ -72,6 +72,8 @@ public sealed class PotWaitActivity : Activity
     }
 
     public uint PotFateId => pot.Id;
+    internal bool AtStand(Vector3 player) =>
+        state == ActivityState.WaitingForPot && Arrived(player, pot.Center, projectedStand, closeStand);
 
     private const float CloseStandRadius = 16f;
 

@@ -3525,6 +3525,10 @@ PotIsland3711Checks.Run(Assert);
 PotParticipation3711Checks.Run(Assert);
 PotHint3711Checks.Run();
 PotHunt3711Checks.Run(Assert);
+PotTiming3712Checks.Run(Assert);
+PotEntry3712Checks.Run(Assert);
+PotBonus3712Checks.Run(Assert);
+PotMetrics3712Checks.Run(Assert);
 PotRecovery21Checks.Run(Assert);
 var potConfig = new AutomatorConfig();
 Assert(!potConfig.PreferPotFates

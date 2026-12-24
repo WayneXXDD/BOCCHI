@@ -14,6 +14,12 @@ internal readonly record struct PotIsland(uint Territory, uint Server)
 internal sealed class PotIslands
 {
     private readonly Dictionary<PotIsland, PotCycleSnapshot> observed = new();
+    // Re-entry hints never enter the timer store, counters, or departure policy.
+    private PotCycleSnapshot? waitEstimate;
+    internal readonly PotWaitGate WaitGate = new();
+    private static readonly TimeSpan WaitTolerance = TimeSpan.FromSeconds(90);
+    private static readonly TimeSpan HistoryLimit = PotCycleTracker.PotCycleInterval * 4;
+    private TimeSpan crossingTime = TimeSpan.FromSeconds(45);
     private PotIsland sample;
     private PotIsland departed;
     private bool sawOutside;
@@ -50,6 +56,8 @@ internal sealed class PotIslands
     public void Unbind(PotCycleTracker tracker)
     {
         if (bound && Current.Valid) tracker.Bind(Current.Territory, null);
+        waitEstimate = null;
+        WaitGate.Reset();
         bound = false;
         Current = sample = default;
         armed = false;
@@ -76,12 +84,46 @@ internal sealed class PotIslands
         {
             var stale = new List<PotIsland>();
             foreach (var entry in observed)
-                if (!Fresh(entry.Value, now)) stale.Add(entry.Key);
+                if (now - entry.Value.AnchorSpawnAt > HistoryLimit) stale.Add(entry.Key);
             foreach (var key in stale) observed.Remove(key);
         }
-        tracker.Bind(id.Territory, observed.TryGetValue(id, out var old) && Fresh(old, now)
-            ? old with { CurrentActivePotFateId = 0 } : null);
+        observed.TryGetValue(id, out var old);
+        if (old != null && Fresh(old, now)) tracker.Bind(id.Territory, old with { CurrentActivePotFateId = 0 });
+        else
+        {
+            tracker.Bind(id.Territory, null);
+            if (old != null) waitEstimate = EstimateOnReturn(old, now);
+        }
         return true;
+    }
+
+    // Project one possible slot at entry, never a chain of waits. Keep the
+    // original observation time so a prediction cannot extend its own lifetime.
+    private static PotCycleSnapshot? EstimateOnReturn(PotCycleSnapshot old, DateTimeOffset now)
+    {
+        var elapsed = now - old.AnchorSpawnAt;
+        var interval = PotCycleTracker.PotCycleInterval;
+        if (old.IsRemoteAnchor || !old.HasPredictedNextPot || elapsed <= interval || elapsed > HistoryLimit)
+            return null;
+
+        var slots = ((elapsed - WaitTolerance).Ticks - 1) / interval.Ticks + 1;
+        var delay = interval * slots;
+        if (delay > HistoryLimit) return null;
+        return old with
+        {
+            CurrentActivePotFateId = 0,
+            PredictedNextPotFateId = slots % 2 == 0 ? old.AnchorPotFateId : old.PredictedNextPotFateId,
+            PredictedNextSpawnAt = old.AnchorSpawnAt + delay,
+        };
+    }
+
+    internal PotCycleSnapshot? WaitEstimate(PotIsland id, DateTimeOffset now, int leadMinutes)
+    {
+        if (!bound || Travelling || Current != id || waitEstimate is not { } hint ||
+            now - hint.AnchorSpawnAt > HistoryLimit) return null;
+        var remaining = hint.PredictedNextSpawnAt - now;
+        return remaining >= -WaitTolerance && remaining <= TimeSpan.FromMinutes(Math.Clamp(leadMinutes, 0, 3))
+            ? hint : null;
     }
 
     private static bool Fresh(PotCycleSnapshot s, DateTimeOffset now) =>
@@ -91,10 +133,19 @@ internal sealed class PotIslands
     public void Observe(PotCycleSnapshot cycle, DateTimeOffset now)
     {
         if (!bound || !Current.Valid || cycle.TerritoryId != Current.Territory) return;
+        if (waitEstimate is { } hint && (cycle.HasKnownAnchor || now > hint.PredictedNextSpawnAt + WaitTolerance ||
+            now - hint.AnchorSpawnAt > HistoryLimit))
+        {
+            // A real observation, conflicting report, or missed window retires
+            // this island's old phase even on a later return to the same ID.
+            waitEstimate = null;
+            observed.Remove(Current);
+        }
         if (cycle.CurrentActivePotFateId != 0)
         {
             armed = false;
-            if (!cycle.IsRemoteAnchor && Fresh(cycle, now)) observed[Current] = cycle;
+            if (!cycle.IsRemoteAnchor && cycle.CurrentActivePotFateId == cycle.AnchorPotFateId &&
+                Fresh(cycle, now)) observed[Current] = cycle;
         }
     }
 
@@ -147,6 +198,8 @@ internal sealed class PotIslands
         var same = departed == Current;
         returnedSame = attempts > 0 && same;
         var changedHorn = departed.Territory != Current.Territory;
+        if (attempts > 0 && bound && changedHorn && now > leftAt)
+            crossingTime = TimeSpan.FromSeconds(Math.Clamp((now - leftAt).TotalSeconds, 20, 120));
         if (attempts > 0 && bound && cfg.PotRotation && cfg.PotAlternate &&
             !changedHorn && Current.Territory == ZoneData.NORTHHORN)
         {
@@ -190,7 +243,30 @@ internal sealed class PotIslands
         var recentRepeat = attempts == 0 && cfg.PotRetries >= 2 && Current == repeatedNorth &&
             now >= repeatedAt && now - repeatedAt < PotCycleTracker.PotCycleInterval * 2;
         if (cfg.PotAlternate && (Current.Territory == ZoneData.SOUTHHORN || returnedSame || attempts >= 2 || recentRepeat))
-            return Current.Territory == ZoneData.NORTHHORN ? ZoneData.SOUTHHORN : ZoneData.NORTHHORN;
+        {
+            var destination = Current.Territory == ZoneData.NORTHHORN ? ZoneData.SOUTHHORN : ZoneData.NORTHHORN;
+            if (!PoorCrossing(destination, cycle.PredictedNextSpawnAt, now)) return destination;
+            armed = false;
+            return 0;
+        }
         return Current.Territory;
+    }
+
+    // We cannot choose a server. Only veto an already requested crossing when
+    // every still-current observation there is too close for travel + approach
+    // or materially later than staying. Ties keep the normal exploration policy.
+    private bool PoorCrossing(uint destination, DateTimeOffset here, DateTimeOffset now)
+    {
+        var arrival = now + crossingTime + TimeSpan.FromSeconds(30);
+        var found = false;
+        foreach (var (id, cycle) in observed)
+        {
+            if (id.Territory != destination || !Fresh(cycle, now) || cycle.AnchorSpawnAt > now ||
+                cycle.PredictedNextSpawnAt <= now) continue;
+            found = true;
+            if (cycle.PredictedNextSpawnAt >= arrival && cycle.PredictedNextSpawnAt < here.AddMinutes(2))
+                return false;
+        }
+        return found;
     }
 }

@@ -47,6 +47,7 @@ public abstract class Activity : IDisposable
     public ActivityState state = ActivityState.Idle;
 
     private bool hasEnteredActivity;
+    private bool earlyPotRotation;
 
     /// <summary>Whether the player has been inside this FATE or CE at any point.</summary>
     public bool HasParticipated => hasEnteredActivity;
@@ -360,12 +361,33 @@ public abstract class Activity : IDisposable
     }
 
 
+    protected void TryStartPotRotation(FateActivity pot, StateManagerModule states, bool early)
+    {
+        if (!Pots.PotEntry.CanRequest(module.RunState, ShouldStopNestedWork(), RotationRequested,
+                Svc.Condition[ConditionFlag.Mounted]) ||
+            (early && !pot.UsesPotEntry) || !pot.HasReadyPotTarget(states, early))
+            return;
+
+        // A pre-positioned player can enter directly without a travel watcher.
+        if (early && IsNavigationActive())
+            AggroAvoidanceNavigation.Stop(vnav);
+
+        // Use the existing controller. No action is cast here.
+        state = ActivityState.Participating;
+        hasEnteredActivity = true;
+        earlyPotRotation = early;
+        StartActivityRotation();
+        Svc.Log.Debug($"[Pots] Combat handoff for FATE {data.Id} with live target, early={early}.");
+    }
+
     private Func<Chain> GetParticipatingChain(StateManagerModule states)
     {
         return () =>
         {
             var lastFateTargetPosition = Vector3.Zero;
             long? unmountStartedAt = null;
+            // A settings change after the early request must not start rotation twice.
+            var pot = this is FateActivity candidate && (earlyPotRotation || candidate.UsesPotEntry) ? candidate : null;
 
             void ApproachFateTarget(IBattleNpc? target)
             {
@@ -434,6 +456,7 @@ public abstract class Activity : IDisposable
 
                     if (decision == CombatStartupDecision.Ready)
                     {
+                        if (pot != null) TryStartPotRotation(pot, states, early: true);
                         return true;
                     }
 
@@ -469,7 +492,13 @@ public abstract class Activity : IDisposable
                         Svc.Targets.Target = target;
                     }
                 })
-                .Then(_ => StartActivityRotation())
+                .Then(_ =>
+                {
+                    if (pot == null)
+                        StartActivityRotation();
+                    else
+                        TryStartPotRotation(pot, states, early: false);
+                })
                 .ConditionalThen(_ => module.Config.ShouldToggleAiProvider, _ => module.SetAiProviderEnabled(true))
                 .ConditionalThen(_ => !module.Config.DirectRsrControl && Svc.PluginInterface.InstalledPlugins.Any(p => p.InternalName == "AEAssistV3" && p.IsLoaded), _ =>
                 {
@@ -508,6 +537,10 @@ public abstract class Activity : IDisposable
                     }
 
                     ApproachFateTarget(target);
+                    // A pre-positioned player may have entered between waves. Wait for
+                    // a live target and keep the original approach cadence until then.
+                    if (pot != null && !RotationRequested)
+                        TryStartPotRotation(pot, states, early: false);
 
                     return false;
                 }, new TaskManagerConfiguration { TimeLimitMS = int.MaxValue }))

@@ -105,18 +105,26 @@ public static class PotTreasureFilter
     /// no ordinary treasure coffer spot is closer.
     /// </summary>
     public static bool IsOnPotPad(Vector3 position, IReadOnlyList<Vector3> potPads, IEnumerable<Vector3> otherCofferSpots)
+        => ClassifyPad(position, potPads, otherCofferSpots) == PotPadMatch.Valid;
+
+    internal static PotPadMatch ClassifyPad(Vector3 position, IReadOnlyList<Vector3> potPads, IEnumerable<Vector3> otherCofferSpots)
     {
-        if (potPads.Count == 0)
+        var nearestPot = float.PositiveInfinity;
+        for (var i = 0; i < potPads.Count; i++)
+            nearestPot = MathF.Min(nearestPot, Distance2D(potPads[i], position));
+        if (nearestPot > RevealSpotTolerance) return PotPadMatch.OffPad;
+
+        if (otherCofferSpots is IReadOnlyList<Vector3> spots)
         {
-            return false;
+            for (var i = 0; i < spots.Count; i++)
+                if (Distance2D(spots[i], position) < nearestPot) return PotPadMatch.OrdinaryCloser;
+        }
+        else
+        {
+            foreach (var spot in otherCofferSpots)
+                if (Distance2D(spot, position) < nearestPot) return PotPadMatch.OrdinaryCloser;
         }
 
-        var nearestPot = potPads.Min(pad => Distance2D(pad, position));
-        if (nearestPot > RevealSpotTolerance)
-        {
-            return false;
-        }
-
-        return !otherCofferSpots.Any(spot => Distance2D(spot, position) < nearestPot);
+        return PotPadMatch.Valid;
     }
 }

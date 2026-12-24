@@ -540,7 +540,7 @@ public class Automator
             : null;
     }
 
-    private static bool TryFindStartableCriticalEncounter(
+    internal static bool TryFindStartableCriticalEncounter(
         AutomatorModule module,
         CriticalEncountersModule source,
         out EventData data,
@@ -970,7 +970,10 @@ public class Automator
             module.potHints,
             fateId,
             Svc.ClientState.TerritoryType,
-            module.Config.ShouldFarmRerollPotChests);
+            module.Config.ShouldFarmRerollPotChests)
+        {
+            ArrivedEarly = module.Config.PotStatistics && module.Journal.TakeEarly(fateId)
+        };
     }
 
     /// <summary>Runs the coffer farm. Returns true while it owns this update.</summary>
@@ -1015,7 +1018,9 @@ public class Automator
 
         var reason = PotFarm.FinishReason ?? "finished";
         var now = DateTimeOffset.UtcNow;
-        if (!PotFarm.HasOpenedChest) module.CountPot(now, false, reason);
+        if (!PotFarm.HasOpenedChest) module.CountPot(now, PotFarm, false, reason);
+        else if (module.Config.PotStatistics && PotFarm.TriedBonus && !PotFarm.OpenedBonus)
+            module.Journal.BonusMiss(now);
         var buffPresent = PotChestFarm.HasCacheMe();
         if (PotHuntPolicy.EvaluateRotation(module.SmartPots, PotFarm.HasOpenedChest, PotFarm.MissedReward, buffPresent))
             module.Islands.Opened(now);
@@ -1078,7 +1083,7 @@ public class Automator
 
     private static PotWaitActivity? FindPotWait(AutomatorModule module, Lifestream lifestream, VNavmesh vnav)
     {
-        var pots = PotContext.Capture(module);
+        var pots = PotContext.CaptureForWait(module);
         if (module.RunMode == AutomatorRunMode.Completionist
             || (!module.Config.ShouldPrepositionToPots && module.RunMode != AutomatorRunMode.PotsAndTreasure)
             || !pots.PotWorkEnabled
@@ -1092,9 +1097,11 @@ public class Automator
 
         var territory = Svc.ClientState.TerritoryType;
         var data = EventData.GetFate(pot.Id, territory);
+        if (pots.IsWaitEstimate)
+            Svc.Log.Info($"[Pots] Waiting for pot {pot.Id} from a prior observation on this instance. Estimated spawn {pots.Cycle.PredictedNextSpawnAt:O}.");
         return new PotWaitActivity(data, pot, lifestream, vnav, module, () =>
         {
-            var current = PotContext.Capture(module);
+            var current = PotContext.CaptureForWait(module);
             return module.IsEnabled
                    && !NearRotationDeadline(module)
                    && current.LivePot == 0

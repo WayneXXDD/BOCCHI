@@ -148,7 +148,8 @@ public sealed class PotChestFarm
         return Recover ? recovery.Remaining(now, left) : left;
     }
     private readonly PotDefense defense = new();
-    internal bool IsDefending => defending && !Svc.Condition[ConditionFlag.Mounted];
+    private PotBonusDefense bonusDefense;
+    internal bool IsDefending => defending && !bonusDefense.Muted && !Svc.Condition[ConditionFlag.Mounted];
     private readonly PotDefenseMount defenseMount = new();
     private PotSearchProgress search = new();
     private PotDetourBudget detours = new();
@@ -210,6 +211,12 @@ public sealed class PotChestFarm
     public string? FinishReason { get; private set; }
 
     private readonly PotReceipts receipts = new();
+    private PotRevealEvidence evidence;
+    private bool revealLogged;
+    internal bool UnopenedReveal => evidence.Pending;
+    internal bool ArrivedEarly { get; init; }
+    internal bool TriedBonus => onRerollPool && HasOpenedChest;
+    internal bool OpenedBonus => receipts.Count >= 2;
     internal bool MissedReward { get; private set; }
     public bool HasOpenedChest => receipts.Count > 0;
 
@@ -217,11 +224,12 @@ public sealed class PotChestFarm
     {
         if (!receipts.Accept(id, interactAttempted && openTargetId == id)) return;
         recovery.Resolved();
+        evidence.Resolved();
         if (receipts.Count == 1 && openPosition is { } opened)
             foreach (var pad in primaryPads)
                 if (PotTreasureFilter.Distance2D(pad, opened) <= PotApproach.Reach)
                     module.PotFailures.Reached(FateId, pad);
-        module.CountPot(DateTimeOffset.UtcNow, true, "coffer opened", receipts.Count == 2);
+        module.CountPot(DateTimeOffset.UtcNow, this, true, "coffer opened");
         Svc.Log.Debug($"[Pots] Confirmed coffer #{receipts.Count}, object={id}.");
     }
 
@@ -249,6 +257,8 @@ public sealed class PotChestFarm
         var player = Svc.Objects.LocalPlayer;
         if (player == null || player.IsDead || Svc.Condition[ConditionFlag.BetweenAreas])
         {
+            bonusCorridor?.Forget();
+            if (onRerollPool && (Recover || bonusDefense.Muted)) ReleaseSelfDefense();
             if (smart)
             {
                 StopMoving(vnav, blocked: true);
@@ -263,6 +273,7 @@ public sealed class PotChestFarm
         var enabled = module.Config.FarmPotChests && module.Config.PotSmartAvoidance && AggroAvoidanceNavigation.SmartAvailable;
         if (enabled != smart)
         {
+            bonusCorridor?.Forget();
             if (lastPathDestination.HasValue) StopMoving(vnav, blocked: true);
             steering.Reset();
             padRoute.Reset();
@@ -273,6 +284,7 @@ public sealed class PotChestFarm
             smart = enabled;
         }
 
+        evidence.Observe(hints.OwnReveal, TerritoryId, startedAt, now);
         if (UpdateSelfDefense(vnav))
         {
             return;
@@ -377,6 +389,8 @@ public sealed class PotChestFarm
 
         IsFinished = true;
         FinishReason = reason;
+        if (evidence.Pending && reason is "farm timed out" or "second-chance search timed out")
+            LogRevealTimeout(DateTimeOffset.UtcNow);
         steering.Reset();
         padRoute.Reset();
         ninjaHide.Finish();
@@ -384,7 +398,7 @@ public sealed class PotChestFarm
         StopMoving(vnav);
         ReleaseSelfDefense();
         if (module.Config.PotStatistics)
-            Svc.Log.Debug($"[Pots] Hunt summary: zone={TerritoryId}, island={module.Islands.Current.Server}, opened={hasOpenedChest}, duration={(DateTimeOffset.UtcNow - startedAt).TotalSeconds:F0}s, hints={hintsApplied}.");
+            Svc.Log.Debug($"[Pots] Hunt summary: zone={TerritoryId}, island={module.Islands.Current.Server}, opened={HasOpenedChest}, early={ArrivedEarly}, bonusAttempt={TriedBonus}, bonusOpened={OpenedBonus}, duration={(DateTimeOffset.UtcNow - startedAt).TotalSeconds:F0}s, hints={hintsApplied}.");
         Svc.Log.Info($"[Pots] Coffer farm for pot FATE {FateId} finished: {reason}.");
     }
 
@@ -410,8 +424,26 @@ public sealed class PotChestFarm
 
     private bool UpdateSelfDefense(VNavmesh vnav)
     {
-        if (!Svc.Condition[ConditionFlag.InCombat] || PassingThroughFate(FateId))
+        var combat = Svc.Condition[ConditionFlag.InCombat];
+        if (!combat || PassingThroughFate(FateId))
         {
+            if (!combat && defending && PotBonusDefense.CanWait(onRerollPool, Recover,
+                    openTargetId.HasValue, recovery.Unresolved, Phase))
+            {
+                var muted = bonusDefense.Muted;
+                var now = DateTimeOffset.UtcNow;
+                var freshReveal = hints.OwnReveal is { } own && own.Territory == TerritoryId &&
+                    own.At >= startedAt && now - own.At < TimeSpan.FromSeconds(1);
+                if (!freshReveal && bonusDefense.WaitingForPeace(Environment.TickCount64, SearchRemaining(now)))
+                {
+                    if (!muted)
+                    {
+                        PromeRotationController.Stop();
+                        module.SetAiProviderEnabled(false);
+                    }
+                    return true;
+                }
+            }
             ReleaseSelfDefense();
             return false;
         }
@@ -419,6 +451,7 @@ public sealed class PotChestFarm
         var player = Svc.Objects.LocalPlayer!;
         if (!defending)
         {
+            bonusCorridor?.Forget();
             defending = true;
             steering.Reset();
             padRoute.Reset();
@@ -438,6 +471,12 @@ public sealed class PotChestFarm
 
         if (module.Config.PotDefense && module.Config.DirectRsrControl && module.Config.FarmPotChests)
             defense.Update(module.Config);
+
+        if (bonusDefense.Muted)
+        {
+            if (!bonusDefense.Resume(Environment.TickCount64)) return true;
+            module.SetAiProviderEnabled(true);
+        }
 
         if (EzThrottler.Throttle("Pots.SelfDefense", 1000))
         {
@@ -473,8 +512,12 @@ public sealed class PotChestFarm
         passing = false;
         settledAt = null;
         Svc.Log.Debug("[Pots] Defense ended; resume from current position.");
-        PromeRotationController.Stop();
-        module.SetAiProviderEnabled(false);
+        if (!bonusDefense.Muted)
+        {
+            PromeRotationController.Stop();
+            module.SetAiProviderEnabled(false);
+        }
+        bonusDefense = default;
         route.Reset();
     }
 
@@ -831,7 +874,7 @@ public sealed class PotChestFarm
     private PotCompass compass = new();
     private readonly BonusCompassCheck directionCheck = new();
     private readonly PotBearingDetour primaryDetour = new();
-    private PotBearingDetour? bonusDetour;
+    private PotBonusCorridor? bonusCorridor;
 
     private void ResetForDiversion()
     {
@@ -934,7 +977,10 @@ public sealed class PotChestFarm
             module.PotFailures.PreferAlternative(FateId, survivors, from, evt.Distance, DateTimeOffset.UtcNow))
             Svc.Log.Debug($"[Pots] Recent route failure; prioritizing {survivors[0]} and retaining fallback.");
         NarrowTo(survivors);
-        Svc.Log.Info($"[Pots] Hint {evt.Direction} {evt.Distance}: {survivors.Count} pads remain.");
+        if (module.Config.PotStatistics)
+            Svc.Log.Info($"[Pots] Hint {evt.Direction} {evt.Distance}: {survivors.Count} pads remain. origin={from}, next={survivors[0]}, bonus={onRerollPool}.");
+        else
+            Svc.Log.Info($"[Pots] Hint {evt.Direction} {evt.Distance}: {survivors.Count} pads remain.");
         return true;
     }
 
@@ -1028,7 +1074,7 @@ public sealed class PotChestFarm
         elixirHintOrigin = null;
         hintsApplied = 0;
         onRerollPool = true;
-        recovery.BeginBonus(DateTimeOffset.UtcNow);
+        BeginBonusSearch();
         if (module.Config.PotRecoveryBoost && TerritoryId == BOCCHI.Data.ZoneData.SOUTHHORN)
         {
             StopMoving(vnav);
@@ -1055,7 +1101,7 @@ public sealed class PotChestFarm
             }
 
             onRerollPool = true;
-            recovery.BeginBonus(DateTimeOffset.UtcNow);
+            BeginBonusSearch();
             positions = rerollPads.ToList();
         }
         else
@@ -1181,10 +1227,19 @@ public sealed class PotChestFarm
         return true;
     }
 
+    private void BeginBonusSearch()
+    {
+        var now = DateTimeOffset.UtcNow;
+        recovery.BeginBonus(now);
+        evidence.BeginBonus(now);
+    }
+
     private void LogRevealTimeout(DateTimeOffset now)
     {
-        if (hints.OwnReveal is { } own && own.At >= startedAt && own.Territory == TerritoryId)
-            Svc.Log.Info($"[Pots] Reveal timeout: fate={FateId}, origin={own.Origin}, valid={reveals.Count}, failed={failedChests.Count}, elapsed={(now - own.At).TotalSeconds:F1}s.");
+        if (revealLogged || !evidence.Pending || hints.OwnReveal is not { } own ||
+            own.At < startedAt || own.Territory != TerritoryId) return;
+        revealLogged = true;
+        Svc.Log.Info($"[Pots] Reveal timeout: fate={FateId}, origin={own.Origin}, valid={reveals.Count}, failed={failedChests.Count}, elapsed={(now - own.At).TotalSeconds:F1}s, bonus={evidence.Bonus}, passes={evidence.Passes}, seen={evidence.Seen}, nearest={evidence.Nearest}.");
     }
 
     private void FinishReveal(VNavmesh vnav, bool opened)
@@ -1215,6 +1270,7 @@ public sealed class PotChestFarm
         reveals.Clear();
         chests.Clear();
         var own = hints.OwnReveal;
+        var collect = evidence.BeginPass(now);
         foreach (var obj in Svc.Objects)
         {
             if (obj == null || !obj.IsValid() || obj.IsDead)
@@ -1224,17 +1280,37 @@ public sealed class PotChestFarm
 
             if (RevealCofferBaseIds.Contains(obj.BaseId))
             {
-                if (own?.Matches(obj.Position, TerritoryId, now) == true
-                    && !failedChests.Contains(obj.GameObjectId)
-                    && PotTreasureFilter.IsOnPotPad(obj.Position, potPads, otherCofferSpots))
+                if (own == null) continue;
+                var position = obj.Position;
+                if (!own.Matches(position, TerritoryId, now))
                 {
-                    reveals.Add(obj);
+                    if (collect) evidence.Candidate(own.Origin, position, PotObjectEvidence.OutOfRange);
+                    continue;
                 }
+                if (failedChests.Contains(obj.GameObjectId))
+                {
+                    if (collect) evidence.Candidate(own.Origin, position, PotObjectEvidence.FailedEarlier);
+                    continue;
+                }
+
+                var match = PotTreasureFilter.ClassifyPad(position, potPads, otherCofferSpots);
+                if (match == PotPadMatch.Valid) reveals.Add(obj);
+                if (collect)
+                    evidence.Candidate(own.Origin, position, match switch
+                    {
+                        PotPadMatch.OffPad => PotObjectEvidence.OffPad,
+                        PotPadMatch.OrdinaryCloser => PotObjectEvidence.OrdinaryCloser,
+                        _ when openedObjects.Contains(obj.GameObjectId) => PotObjectEvidence.AlreadyOpened,
+                        _ => obj.IsTargetable ? PotObjectEvidence.Targetable : PotObjectEvidence.Untargetable
+                    });
             }
-            else if (obj.ObjectKind == ObjectKind.Treasure && !failedChests.Contains(obj.GameObjectId)
-                && PotTreasureFilter.IsOnPotPad(obj.Position, potPads, otherCofferSpots))
+            else if (obj.ObjectKind == ObjectKind.Treasure)
             {
-                chests.Add(obj);
+                if (collect && own?.Matches(obj.Position, TerritoryId, now) == true)
+                    evidence.Mark(PotObjectEvidence.GenericNearby);
+                if (!failedChests.Contains(obj.GameObjectId) &&
+                    PotTreasureFilter.IsOnPotPad(obj.Position, potPads, otherCofferSpots))
+                    chests.Add(obj);
             }
         }
     }
@@ -1802,12 +1878,19 @@ public sealed class PotChestFarm
                     if (TerritoryId == ZoneData.SOUTHHORN && Phase == PotChestFarmPhase.SearchingCandidates &&
                         steering.Attempts == 2 && directionCheck.Recheck(now, local.Position))
                         settledAt = null;
-                    if (steering.Attempts == 3 && (bonusDetour ??= new PotBearingDetour()).Redirect(
-                        Phase == PotChestFarmPhase.BlindSweep ? blindChests : candidates,
-                        local.Position, steering.Attempts, SearchRemaining(now)))
+                    var pads = Phase == PotChestFarmPhase.BlindSweep ? blindChests : candidates;
+                    if (directionCheck.Pending || recovery.Unresolved || pads.Count < 2) return false;
+                    var choice = (bonusCorridor ??= new PotBonusCorridor()).Blocked(pads, local.Position,
+                        steering.Attempts, Environment.TickCount64, SearchRemaining(now));
+                    if (choice == PotBonusCorridor.Decision.Redirect)
                     {
                         ResetForDiversion();
                         Svc.Log.Info("[Pots] Bonus route blocked repeatedly; trying another bearing, retaining old pad.");
+                    }
+                    else if (choice == PotBonusCorridor.Decision.MoveOn)
+                    {
+                        Svc.Log.Debug("[Pots] Two fresh blocks in the same bonus corridor; moving to the next pad.");
+                        return true;
                     }
                 }
                 return !retry;
