@@ -9,19 +9,19 @@ public class VnavmeshPanel : Panel
 {
     public override string GetName()
     {
-        return "Vnavmesh";
+        return NavigationService.DisplayName;
     }
 
     public override void Render(DebugModule module)
     {
-        if (module.TryGetIPCSubscriber<VNavmesh>(out var vnav) && vnav!.IsReady())
+        if (NavigationService.TryGet(out var vnav) && vnav!.IsReady())
         {
-            OcelotUi.Title("Vnav state:");
+            OcelotUi.Title("Navigation");
             ImGui.SameLine();
             ImGui.TextUnformatted(vnav.IsRunning() ? "Running" : "Pending");
 
 
-            if (ImGui.Button("Test vnav thingy"))
+            if (ImGui.Button("Test navigation"))
             {
                 vnav.FollowPath([new Vector3(815.2f, 72.5f, -705.15f)], false);
             }

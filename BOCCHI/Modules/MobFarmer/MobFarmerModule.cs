@@ -69,7 +69,7 @@ public class MobFarmerModule : Module
             return;
         }
 
-        if (TryGetIPCSubscriber<VNavmesh>(out var navigation) && navigation != null && navigation.IsReady())
+        if (NavigationService.TryGet(out var navigation) && navigation != null && navigation.IsReady())
         {
             BOCCHI.Pathfinding.AggroAvoidanceNavigation.Stop(navigation);
         }

@@ -13,7 +13,6 @@ public class TeleporterConfig : ModuleConfig
 
     [Checkbox]
     [Illegal]
-    [RequiredPlugin("vnavmesh")]
 
     public bool PathToDestination { get; set; } = false;
 
@@ -22,7 +21,6 @@ public class TeleporterConfig : ModuleConfig
     [Checkbox] public bool ReturnAfterCriticalEncounter { get; set; } = false;
 
     [Checkbox]
-    [RequiredPlugin("vnavmesh")]
 
     public bool ApproachAetheryte { get; set; } = false;
 

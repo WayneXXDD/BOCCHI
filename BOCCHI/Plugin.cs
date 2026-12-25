@@ -58,10 +58,12 @@ public sealed class Plugin : OcelotPlugin
 
         OcelotInitialize(OcelotFeature.All);
 
+        navigation = new NavigationService(plugin, Config.PathfinderConfig, () => IPC.GetSubscriber<Ocelot.IPC.VNavmesh>());
         ChainHelper.Initialize(this);
         manualCastPathCancel = new ManualCastPathCancel(this);
     }
 
+    private readonly NavigationService navigation;
     private ManualCastPathCancel? manualCastPathCancel;
 
     private void SetupLanguage(IDalamudPluginInterface plugin)
@@ -98,9 +100,15 @@ public sealed class Plugin : OcelotPlugin
     public override void Dispose()
     {
         manualCastPathCancel?.Dispose();
+        navigation.DetachEvents();
         CapturingPluginLog.Uninstall();
-        base.Dispose();
-        BocchiFont.Dispose();
+        // Let activities stop their own routes while the legacy subscriber is still available.
+        try { base.Dispose(); }
+        finally
+        {
+            navigation.Dispose();
+            BocchiFont.Dispose();
+        }
     }
 
     protected override bool ShouldUpdate()

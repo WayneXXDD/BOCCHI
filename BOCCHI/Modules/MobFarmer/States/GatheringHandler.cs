@@ -45,7 +45,7 @@ public class GatheringHandler(MobFarmerModule module) : FarmerPhaseHandler(modul
 
     public override FarmerPhase? Handle()
     {
-        var vnav = Module.GetIPCSubscriber<VNavmesh>();
+        var vnav = NavigationService.Current;
 
         var InCombat = Module.Scanner.InCombat;
         var NotInCombat = Module.Scanner.NotInCombat;
@@ -98,7 +98,12 @@ public class GatheringHandler(MobFarmerModule module) : FarmerPhaseHandler(modul
             Chain.Create()
                 .Then(_ => task = vnav.Pathfind(Player.Position, target.Position, false))
                 .Then(_ => task!.IsCompleted)
-                .Then(_ => path = task!.Result)
+                .Then(_ =>
+                {
+                    if (task is { IsCompletedSuccessfully: true }) path = task.Result;
+                    else if (task?.Exception is { } failure)
+                        Svc.Log.Debug(failure, "Mob gather route unavailable.");
+                })
                 .BreakIf(() => path.Count <= 1)
                 .Then(_ => path.RemoveAt(0))
                 .Then(_ => BOCCHI.Pathfinding.AggroAvoidanceNavigation.FollowPath(vnav, path, false))

@@ -46,7 +46,7 @@ public sealed class PotWaitActivity : Activity
         EventData data,
         PotZoneData.PotFate pot,
         Lifestream lifestream,
-        VNavmesh vnav,
+        NavigationClient vnav,
         AutomatorModule module,
         Func<bool> stillWanted)
         : base(data, lifestream, vnav, module)

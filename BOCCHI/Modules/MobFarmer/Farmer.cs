@@ -345,7 +345,7 @@ public class Farmer : IDisposable
         }
 
         var destination = StartingPoint;
-        var vnav = module.GetIPCSubscriber<VNavmesh>();
+        var vnav = NavigationService.Current;
         Plugin.Chain.Submit(() =>
             Chain.Create("MobFarmer.Approach")
                 .ConditionalThen(_ => Vector3.Distance(Player.Position, destination) > 15f, ChainHelper.MountChain())

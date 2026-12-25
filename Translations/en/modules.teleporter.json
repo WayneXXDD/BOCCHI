@@ -9,7 +9,7 @@
         },
         "path_to_destination": {
           "label": "Path to event after teleporting",
-          "tooltip": "Use vnavmesh to head to the next event after teleporting via the OCH panel."
+          "tooltip": "Walk to the next event after teleporting via the BOCCHI panel."
         },
         "return_after_fate": {
           "label": "Return to base after FATE",

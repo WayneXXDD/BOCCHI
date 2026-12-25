@@ -46,7 +46,7 @@ public static class StuckJumpRecovery
         configProvider = provider ?? throw new ArgumentNullException(nameof(provider));
     }
 
-    public static void Update(VNavmesh? vnav, bool hasActiveRoute)
+    public static void Update(NavigationClient? vnav, bool hasActiveRoute)
     {
         if (configProvider?.Invoke() is { ShouldUseStuckJumpRecovery: false })
         {
@@ -138,7 +138,7 @@ public static class StuckJumpRecovery
         nextJumpAt = now + JumpIntervalMs;
     }
 
-    private static unsafe void TryJump(VNavmesh vnav)
+    private static unsafe void TryJump(NavigationClient vnav)
     {
         try
         {
@@ -163,7 +163,7 @@ public static class StuckJumpRecovery
         }
     }
 
-    private static bool IsNavigationActive(VNavmesh vnav)
+    private static bool IsNavigationActive(NavigationClient vnav)
     {
         try
         {

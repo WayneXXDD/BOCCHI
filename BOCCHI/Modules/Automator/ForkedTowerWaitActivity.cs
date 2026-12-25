@@ -29,7 +29,7 @@ public sealed class ForkedTowerWaitActivity : Activity
         EventData data,
         ForkedTowerRegistration.Pad pad,
         Lifestream lifestream,
-        VNavmesh vnav,
+        NavigationClient vnav,
         AutomatorModule module,
         Func<bool> stillWanted)
         : base(data, lifestream, vnav, module)

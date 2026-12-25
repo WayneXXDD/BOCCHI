@@ -30,7 +30,7 @@ public class TreasureConfig : ModuleConfig
     [Checkbox]
     [Experimental]
     [Illegal]
-    [RequiredPlugin("vnavmesh", "Lifestream")]
+    [RequiredPlugin("Lifestream")]
     [DependsOn(nameof(Enabled))]
     [Label("modules.treasure.config.show_hunt_button.label")]
     public bool EnableTreasureHunt { get; set; } = false;

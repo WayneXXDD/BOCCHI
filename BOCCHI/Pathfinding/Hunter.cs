@@ -103,7 +103,7 @@ public abstract class Hunter
 
     protected StateManagerModule states;
 
-    protected VNavmesh vnav => m.GetIPCSubscriber<VNavmesh>();
+    protected NavigationClient vnav => NavigationService.Current;
 
     protected PathfinderConfig config;
 
@@ -552,7 +552,7 @@ public abstract class Hunter
         Steps.Clear();
         AbortActiveTransitChild();
         AggroAvoidanceNavigation.Stop();
-        if (m.TryGetIPCSubscriber<VNavmesh>(out var navigation) && navigation != null)
+        if (NavigationService.TryGet(out var navigation) && navigation != null)
         {
             try
             {
@@ -560,7 +560,7 @@ public abstract class Hunter
             }
             catch (Exception exception)
             {
-                Svc.Log.Warning(exception, "Hunter could not stop vnavmesh because its IPC became unavailable.");
+                Svc.Log.Warning(exception, "Hunter could not stop navigation because its IPC became unavailable.");
             }
         }
         Plugin.Chain.Abort();
@@ -801,7 +801,7 @@ public abstract class Hunter
                 return false;
             }
 
-            return SkipCurrentNode($"vnavmesh could not reach it after {nodePathAttempts} attempts");
+            return SkipCurrentNode($"Navigation could not reach it after {nodePathAttempts} attempts");
         }
 
         nodePathAttempts++;
@@ -1293,7 +1293,7 @@ public abstract class Hunter
                 return false;
             }
 
-            return FailTransit($"vnavmesh could not reach {label} after {transitAttempts} attempts");
+            return FailTransit($"Navigation could not reach {label} after {transitAttempts} attempts");
         }
 
         transitAttempts++;

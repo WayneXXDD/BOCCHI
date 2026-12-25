@@ -43,7 +43,7 @@ public class BuffingHandler(MobFarmerModule module) : FarmerPhaseHandler(module)
             return FarmerPhase.Fighting;
         }
 
-        var vnav = Module.GetIPCSubscriber<VNavmesh>();
+        var vnav = NavigationService.Current;
         if (vnav.IsRunning())
         {
             return null;

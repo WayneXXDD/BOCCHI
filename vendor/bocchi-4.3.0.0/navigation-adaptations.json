@@ -1,0 +1,86 @@
+{
+  "BOCCHI/Modules/Carrots/CarrotHunt.cs": [
+    {
+      "line": 249,
+      "before": "            {\n                if (m.TryGetIPCSubscriber<Ocelot.IPC.VNavmesh>(out var navigation) && navigation != null)\n                {\n",
+      "after": "            {\n                if (NavigationService.TryGet(out var navigation) && navigation != null)\n                {\n"
+    }
+  ],
+  "BOCCHI/Modules/Pathfinder/PathfinderConfig.cs": [
+    {
+      "line": 1,
+      "before": "\ufeffusing Ocelot.Config.Attributes;\nusing Ocelot.Modules;\n",
+      "after": "\ufeffusing BOCCHI.Pathfinding;\nusing Ocelot;\nusing Ocelot.Config.Attributes;\nusing Ocelot.Config.Handlers;\nusing Ocelot.Modules;\n"
+    },
+    {
+      "line": 11,
+      "before": "{\n    [FloatRange(50f, 500f)] public float ReturnCost { get; set; } = 300f;\n",
+      "after": "{\n    [Enum(typeof(NavigationPreference), nameof(NavigationPreferenceProvider))]\n    public NavigationPreference NavigationProvider { get; set; } = NavigationPreference.Auto;\n\n    [FloatRange(50f, 500f)] public float ReturnCost { get; set; } = 300f;\n"
+    },
+    {
+      "line": 39,
+      "before": "}\n",
+      "after": "}\n\npublic sealed class NavigationPreferenceProvider : EnumProvider<NavigationPreference>\n{\n    public override string GetLabel(NavigationPreference item) => item switch\n    {\n        NavigationPreference.Auto => I18N.T(\"modules.pathfinder.config.navigation_provider.options.auto\"),\n        NavigationPreference.MappingTheRealm => \"MappingTheRealm 2.0\",\n        NavigationPreference.Vnavmesh => \"vnavmesh\",\n        _ => item.ToString(),\n    };\n}\n"
+    }
+  ],
+  "BOCCHI/Modules/Teleporter/TeleporterConfig.cs": [
+    {
+      "line": 15,
+      "before": "    [Illegal]\n    [RequiredPlugin(\"vnavmesh\")]\n\n",
+      "after": "    [Illegal]\n\n"
+    },
+    {
+      "line": 23,
+      "before": "    [Checkbox]\n    [RequiredPlugin(\"vnavmesh\")]\n\n",
+      "after": "    [Checkbox]\n\n"
+    }
+  ],
+  "BOCCHI/Modules/Treasure/TreasureConfig.cs": [
+    {
+      "line": 32,
+      "before": "    [Illegal]\n    [RequiredPlugin(\"vnavmesh\", \"Lifestream\")]\n    [DependsOn(nameof(Enabled))]\n",
+      "after": "    [Illegal]\n    [RequiredPlugin(\"Lifestream\")]\n    [DependsOn(nameof(Enabled))]\n"
+    }
+  ],
+  "BOCCHI/Pathfinding/Hunter.cs": [
+    {
+      "line": 563,
+      "before": "                Svc.Log.Warning(exception, \"Hunter could not stop vnavmesh because its IPC became unavailable.\");\n",
+      "after": "                Svc.Log.Warning(exception, \"Hunter could not stop navigation because its IPC became unavailable.\");\n"
+    },
+    {
+      "line": 804,
+      "before": "            return SkipCurrentNode($\"vnavmesh could not reach it after {nodePathAttempts} attempts\");\n",
+      "after": "            return SkipCurrentNode($\"Navigation could not reach it after {nodePathAttempts} attempts\");\n"
+    },
+    {
+      "line": 1296,
+      "before": "            return FailTransit($\"vnavmesh could not reach {label} after {transitAttempts} attempts\");\n",
+      "after": "            return FailTransit($\"Navigation could not reach {label} after {transitAttempts} attempts\");\n"
+    },
+    {
+      "line": 105,
+      "before": "\n    protected VNavmesh vnav => m.GetIPCSubscriber<VNavmesh>();\n\n",
+      "after": "\n    protected NavigationClient vnav => NavigationService.Current;\n\n"
+    },
+    {
+      "line": 554,
+      "before": "        AggroAvoidanceNavigation.Stop();\n        if (m.TryGetIPCSubscriber<VNavmesh>(out var navigation) && navigation != null)\n        {\n",
+      "after": "        AggroAvoidanceNavigation.Stop();\n        if (NavigationService.TryGet(out var navigation) && navigation != null)\n        {\n"
+    }
+  ],
+  "BOCCHI/Modules/Carrots/CarrotsConfig.cs": [
+    {
+      "line": 23,
+      "before": "    [Illegal]\n    [RequiredPlugin(\"vnavmesh\", \"Lifestream\")]\n    [DependsOn(nameof(Enabled))]\n",
+      "after": "    [Illegal]\n    [RequiredPlugin(\"Lifestream\")]\n    [DependsOn(nameof(Enabled))]\n"
+    }
+  ],
+  "BOCCHI/Modules/Automator/AutomatorConfig.cs": [
+    {
+      "line": 11,
+      "before": "    [Illegal]\n    [RequiredPlugin(\"Lifestream\", \"vnavmesh\")]\n    [Label(\"generic.label.enabled\")]\n",
+      "after": "    [Illegal]\n    [RequiredPlugin(\"Lifestream\")]\n    [Label(\"generic.label.enabled\")]\n"
+    }
+  ]
+}

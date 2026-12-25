@@ -48,7 +48,7 @@ public sealed class CarrotHuntPanel : Panel
 
     public override unsafe void Render(DebugModule module)
     {
-        var vnav = module.GetIPCSubscriber<VNavmesh>();
+        var vnav = NavigationService.Current;
         OcelotUi.LabelledValue("Carrots", nodeCount > 0 ? nodeCount : GetSourceNodes(saveRuntimeNodes: false).Count);
 
         OcelotUi.Indent(() =>
@@ -164,12 +164,12 @@ public sealed class CarrotHuntPanel : Panel
                 return;
             }
 
-            var vnav = module.GetIPCSubscriber<VNavmesh>();
-            var data = await NodeDataPrecomputer.ComputeAsync(
+            var vnav = NavigationService.Current;
+            var data = await NodeDataPrecomputer.ComputeCoreAsync(
                 nodes,
                 shards,
                 (start, destination, segmentToken) =>
-                    vnav.PathfindCancelable(start, destination, false, segmentToken),
+                    vnav.CalculateAsync(start, destination, false, segmentToken),
                 completed => Volatile.Write(ref progress, completed),
                 message => Svc.Log.Warning(message),
                 segmentTimeout: TimeSpan.FromSeconds(30),

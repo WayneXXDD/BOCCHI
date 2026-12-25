@@ -22,7 +22,7 @@ public class Teleporter(TeleporterModule module)
 {
     public void Button(Aethernet? aethernet, Vector3 destination, string name, string id, EventData ev)
     {
-        if (!module.TryGetIPCSubscriber<VNavmesh>(out var vnav) || vnav == null || !vnav.IsReady())
+        if (!NavigationService.TryGet(out var vnav) || vnav == null || !vnav.IsReady())
         {
             return;
         }
@@ -41,7 +41,7 @@ public class Teleporter(TeleporterModule module)
 
     private void PathfindingButton(Vector3 destination, string name, string id, EventData ev)
     {
-        if (!module.TryGetIPCSubscriber<VNavmesh>(out var vnav) || vnav == null || !vnav.IsReady())
+        if (!NavigationService.TryGet(out var vnav) || vnav == null || !vnav.IsReady())
         {
             return;
         }
@@ -110,7 +110,7 @@ public class Teleporter(TeleporterModule module)
                     .Debug("等待Lifestream不再“忙碌”")
                     .Then(new TaskManagerTask(() => !lifestream.IsBusy(), new TaskManagerConfiguration { TimeLimitMS = 30000 }));
 
-                if (module.TryGetIPCSubscriber<VNavmesh>(out var vnav) && vnav != null && vnav.IsReady())
+                if (NavigationService.TryGet(out var vnav) && vnav != null && vnav.IsReady())
                 {
                     var useSouthCrossing = false;
                     var pathfinding = new PathfindingChain(vnav, destination, ev, 20f);

@@ -123,7 +123,7 @@ public abstract class BasePathfinder : IPathfinder
                 {
                     Svc.Log.Warning(
                         "Precomputed hunt graph contains missing/unreachable segments; " +
-                        "using verified graph edges first and vnavmesh fallback for the remainder.");
+                        "using verified graph edges first and navigation mesh fallback for the remainder.");
                 }
 
                 if (ordered.Count > 0)
@@ -316,7 +316,7 @@ public abstract class BasePathfinder : IPathfinder
     {
         if (knownNodePositions.Count > 0)
         {
-            Svc.Log.Warning($"{message} Using Euclidean fallback ordering for {knownNodePositions.Count} known nodes; vnavmesh will calculate each walking segment.");
+            Svc.Log.Warning($"{message} Using Euclidean fallback ordering for {knownNodePositions.Count} known nodes; the active navigation plugin will calculate each walking segment.");
             State = PathfinderState.FallbackReady;
             return;
         }

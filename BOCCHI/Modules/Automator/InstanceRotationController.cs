@@ -456,9 +456,9 @@ public sealed class InstanceRotationController
         ChainManager.AbortAll();
         module.automator.Refresh();
 
-        if (module.TryGetIPCSubscriber<VNavmesh>(out var navigation)
+        if (NavigationService.TryGet(out var navigation)
             && navigation != null
-            && navigation.IsReady())
+            && (navigation.Mapping != null || navigation.IsReady()))
         {
             try
             {
@@ -466,7 +466,7 @@ public sealed class InstanceRotationController
             }
             catch (Exception exception)
             {
-                Svc.Log.Warning(exception, "Instance rotation could not stop vnavmesh because its IPC became unavailable.");
+                Svc.Log.Warning(exception, "Instance rotation could not stop navigation because its IPC became unavailable.");
             }
         }
 

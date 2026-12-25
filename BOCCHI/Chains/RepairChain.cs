@@ -80,7 +80,7 @@ public static class RepairChain
         return GetLowestConditionPercent() is { } lowest && RepairPolicy.NeedsRepair(lowest, threshold);
     }
 
-    public static Chain Create(AutoRepairMethod method, int threshold, VNavmesh vnav)
+    public static Chain Create(AutoRepairMethod method, int threshold, NavigationClient vnav)
     {
         var useMender = method != AutoRepairMethod.SelfRepair && TryFindMender(out _, out _);
         if (method == AutoRepairMethod.MenderNpc && !useMender)
@@ -116,7 +116,7 @@ public static class RepairChain
             }, new TaskManagerConfiguration { TimeLimitMS = 60000, ShowError = false }));
     }
 
-    private static unsafe bool Tick(bool useMender, int threshold, VNavmesh vnav, ref bool clickedRepairAll)
+    private static unsafe bool Tick(bool useMender, int threshold, NavigationClient vnav, ref bool clickedRepairAll)
     {
         if (Svc.Condition[ConditionFlag.Occupied39])
         {
@@ -188,7 +188,7 @@ public static class RepairChain
         {
             if (!vnav.IsRunning())
             {
-                vnav.PathfindAndMoveTo(npc.Position, false);
+                vnav.Approach(npc.Position, npc.BaseId, MenderInteractRadius);
             }
 
             return false;

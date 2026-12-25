@@ -27,7 +27,7 @@ public class PathfindingChain : OwnedChainFactory
 
     private readonly float? minRadius;
 
-    private readonly VNavmesh vnav;
+    private readonly NavigationClient vnav;
 
     private readonly Func<bool>? stopCheck;
 
@@ -38,7 +38,7 @@ public class PathfindingChain : OwnedChainFactory
     public bool TransitReachedEnd { get; private set; }
 
     public PathfindingChain(
-        VNavmesh vnav,
+        NavigationClient vnav,
         Vector3 destination,
         EventData data,
         float? maxRadius = null,
@@ -91,7 +91,7 @@ public class PathfindingChain : OwnedChainFactory
         AggroAvoidanceNavigation.FollowPath(vnav, transitRoute, false);
     }
 
-    private TaskManagerTask WaitForNorthHornTransit(VNavmesh vnav, Vector3 lastWaypoint)
+    private TaskManagerTask WaitForNorthHornTransit(NavigationClient vnav, Vector3 lastWaypoint)
     {
         var arrivalDistanceSquared = NorthHornSouthCrossingRoute.ArrivalDistance * NorthHornSouthCrossingRoute.ArrivalDistance;
 

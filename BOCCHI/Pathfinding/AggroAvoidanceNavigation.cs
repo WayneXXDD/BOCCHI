@@ -22,7 +22,7 @@ public static class AggroAvoidanceNavigation
     private sealed record PlannedRoute(List<Vector3> Path, int ZoneCount, bool Avoided, string? Failure);
 
     private sealed record PendingRoute(
-        VNavmesh Vnav,
+        NavigationClient Vnav,
         Vector3 Destination,
         bool Fly,
         CancellationTokenSource Cancellation,
@@ -35,7 +35,7 @@ public static class AggroAvoidanceNavigation
         IReadOnlyList<AggroDangerZone> Zones);
 
     private sealed record ActiveRoute(
-        VNavmesh Vnav,
+        NavigationClient Vnav,
         Vector3 Destination,
         bool Fly,
         long SubmittedAt,
@@ -55,7 +55,7 @@ public static class AggroAvoidanceNavigation
     private const float MaximumProjectionDisplacementSquared = 6.25f;
 
     private static Func<AggroRangeConfig>? configProvider;
-    private static VNavmesh? lastVnav;
+    private static NavigationClient? lastVnav;
     private static PendingRoute? pending;
     private static ActiveRoute? active;
     private static List<Vector3> debugPath = [];
@@ -74,7 +74,7 @@ public static class AggroAvoidanceNavigation
     }
 
     // Carrot Hunt can use vnavmesh's full route while retaining the shared stuck-jump watcher.
-    public static bool PathfindAndMoveToUnmodified(VNavmesh vnav, Vector3 destination, bool fly)
+    public static bool PathfindAndMoveToUnmodified(NavigationClient vnav, Vector3 destination, bool fly)
     {
         lastVnav = vnav;
         Stop();
@@ -83,9 +83,9 @@ public static class AggroAvoidanceNavigation
 
     internal static bool SmartAvailable => configProvider?.Invoke() is { DynamicReplanning: true } config && ShouldAvoid(config, true);
 
-    internal static void PathfindPot(VNavmesh vnav, Vector3 destination, PotSteering? steering = null)
+    internal static void PathfindPot(NavigationClient vnav, Vector3 destination, PotSteering? steering = null, uint coffer = 0)
     {
-        if (PathfindCore(vnav, destination, false, steering != null) && active is { Travel: null } leg
+        if (PathfindCore(vnav, destination, false, steering != null, coffer) && active is { Travel: null } leg
             && IsSameDestination(leg.Destination, destination))
             active = leg with { Travel = new PotTravel(leg.LastProgressPosition, destination, leg.SubmittedAt) { Steering = steering } };
     }
@@ -93,19 +93,21 @@ public static class AggroAvoidanceNavigation
     internal static bool PotCircling(Vector3 goal)
         => active is { Travel.Blocked: true } leg && IsSameDestination(goal, leg.Destination);
 
-    public static bool PathfindAndMoveTo(VNavmesh vnav, Vector3 destination, bool fly)
+    public static bool PathfindAndMoveTo(NavigationClient vnav, Vector3 destination, bool fly)
         => PathfindCore(vnav, destination, fly, false);
 
-    private static bool PathfindCore(VNavmesh vnav, Vector3 destination, bool fly, bool pot)
+    private static bool PathfindCore(NavigationClient vnav, Vector3 destination, bool fly, bool pot, uint coffer = 0)
     {
         lastVnav = vnav;
+        bool Submit() => coffer != 0 && vnav.Approach(destination, coffer, PotApproach.Reach)
+                         || vnav.PathfindAndMoveTo(destination, fly);
         var config = configProvider?.Invoke();
         if (!ShouldAvoid(config, pot))
         {
             CancelPending();
             active = null;
             debugPath = [];
-            return vnav.PathfindAndMoveTo(destination, fly);
+            return Submit();
         }
 
         PumpCompletedPlan();
@@ -128,7 +130,7 @@ public static class AggroAvoidanceNavigation
         if (IsAvoidanceSuppressed(destination, now))
         {
             CancelPending();
-            var acceptedWithoutAvoidance = vnav.PathfindAndMoveTo(destination, fly);
+            var acceptedWithoutAvoidance = Submit();
             if (acceptedWithoutAvoidance)
             {
                 var position = Svc.Objects.LocalPlayer?.Position ?? destination;
@@ -149,12 +151,9 @@ public static class AggroAvoidanceNavigation
         }
 
         CancelPending();
-        // The CN Dalamud IPC layer cannot marshal vnavmesh's Task-returning
-        // path queries (Nav.Pathfind*), so a fresh route can never be planned
-        // here. Submit SimpleMove immediately and let Update() bend the
-        // materialized waypoints (Path.ListWaypoints is CN-safe) around any
-        // danger zones once vnavmesh starts following them.
-        var accepted = vnav.PathfindAndMoveTo(destination, fly);
+        // Start immediately. Inspect remaining waypoints on demand once the
+        // selected engine starts moving, without delaying travel for a preview.
+        var accepted = Submit();
         if (accepted)
         {
             var position = Svc.Objects.LocalPlayer?.Position ?? destination;
@@ -179,7 +178,7 @@ public static class AggroAvoidanceNavigation
     /// Applies avoidance to an already verified route, such as the fixed
     /// North Horn river crossing, without asking vnavmesh to rediscover it.
     /// </summary>
-    public static void FollowPath(VNavmesh vnav, IReadOnlyList<Vector3> route, bool fly)
+    public static void FollowPath(NavigationClient vnav, IReadOnlyList<Vector3> route, bool fly)
     {
         lastVnav = vnav;
         if (route.Count == 0)
@@ -219,7 +218,7 @@ public static class AggroAvoidanceNavigation
         }
 
         CancelPending();
-        vnav.FollowPath(finalPath, fly);
+        if (!vnav.FollowPath(finalPath, fly)) return;
         var playerPosition = Svc.Objects.LocalPlayer?.Position ?? route[0];
         active = new ActiveRoute(
             vnav,
@@ -300,7 +299,7 @@ public static class AggroAvoidanceNavigation
         }
         catch (Exception exception)
         {
-            Svc.Log.Verbose(exception, "Could not inspect vnavmesh waypoints for dynamic aggro avoidance.");
+            Svc.Log.Verbose(exception, "Could not inspect remaining waypoints for dynamic aggro avoidance.");
             return;
         }
 
@@ -336,11 +335,16 @@ public static class AggroAvoidanceNavigation
         => avoidanceSuppressedDestination is { } blocked && Environment.TickCount64 < avoidanceSuppressedUntil
            && IsSameDestination(blocked, destination);
 
-    public static void Stop(VNavmesh? vnav = null)
+    internal static void CancelRoute()
     {
         CancelPending();
         active = null;
         debugPath = [];
+    }
+
+    public static void Stop(NavigationClient? vnav = null)
+    {
+        CancelRoute();
         retrySuppressedUntil = 0;
         avoidanceSuppressedDestination = null;
         avoidanceSuppressedUntil = 0;
@@ -353,7 +357,7 @@ public static class AggroAvoidanceNavigation
     }
 
     private static void StartPlanFromExistingPath(
-        VNavmesh vnav,
+        NavigationClient vnav,
         List<Vector3> remainingPath,
         Vector3 destination,
         bool fly,
@@ -374,7 +378,11 @@ public static class AggroAvoidanceNavigation
                         remainingPath,
                         zones,
                         verticalTolerance,
-                        point => Project(vnav, point),
+                        point =>
+                        {
+                            cancellation.Token.ThrowIfCancellationRequested();
+                            return Project(vnav, point);
+                        },
                         out var avoided, choice))
                 {
                     return new PlannedRoute(
@@ -437,7 +445,7 @@ public static class AggroAvoidanceNavigation
                 Svc.Log.Warning(
                     $"Dynamic aggro avoidance could not modify the preserved route " +
                     $"({result.Failure ?? "unknown"}); the corridor is treated as blocked and " +
-                    $"the original vnavmesh route is kept temporarily.");
+                    $"the original route is kept temporarily.");
                 return;
             }
 
@@ -475,7 +483,7 @@ public static class AggroAvoidanceNavigation
                 return;
             }
 
-            completed.Vnav.FollowPath(route, completed.Fly);
+            if (!completed.Vnav.FollowPath(route, completed.Fly)) return;
             if (completed.Choice != null) completed.Steering?.Applied(completed.Choice, Environment.TickCount64);
             var now = Environment.TickCount64;
             active = new ActiveRoute(
@@ -503,7 +511,7 @@ public static class AggroAvoidanceNavigation
         }
         catch (Exception exception)
         {
-            Svc.Log.Warning(exception, "Aggro avoidance could not submit the calculated vnavmesh route.");
+            Svc.Log.Warning(exception, "Aggro avoidance could not submit the calculated route.");
         }
         finally
         {
@@ -511,7 +519,7 @@ public static class AggroAvoidanceNavigation
         }
     }
 
-    private static Vector3? Project(VNavmesh vnav, Vector3 point)
+    private static Vector3? Project(NavigationClient vnav, Vector3 point)
     {
         try
         {
@@ -530,7 +538,7 @@ public static class AggroAvoidanceNavigation
         }
         catch (Exception exception)
         {
-            Svc.Log.Verbose(exception, "Could not project an aggro avoidance waypoint onto vnavmesh.");
+            Svc.Log.Verbose(exception, "Could not project an aggro avoidance waypoint onto the navigation mesh.");
             return null;
         }
     }
@@ -566,7 +574,7 @@ public static class AggroAvoidanceNavigation
         return Vector3.DistanceSquared(left, right) <= SameDestinationDistanceSquared;
     }
 
-    private static bool IsNavigationActive(VNavmesh vnav)
+    private static bool IsNavigationActive(NavigationClient vnav)
     {
         try
         {
@@ -633,12 +641,16 @@ public static class AggroAvoidanceNavigation
         {
             if (fallback.Count > 0)
             {
-                current.Vnav.FollowPath(fallback, current.Fly);
+                if (!current.Vnav.FollowPath(fallback, current.Fly))
+                {
+                    active = current with { LastProgressAt = now };
+                    return true;
+                }
             }
             else
             {
                 current.Vnav.Stop();
-                current.Vnav.PathfindAndMoveTo(current.Destination, current.Fly);
+                if (!current.Vnav.PathfindAndMoveTo(current.Destination, current.Fly)) return true;
             }
 
             active = new ActiveRoute(
@@ -658,7 +670,7 @@ public static class AggroAvoidanceNavigation
             retrySuppressedUntil = 0;
             Svc.Log.Warning(
                 "Avoided route made no movement progress and was probably pushing into a wall; " +
-                "restored the original vnavmesh route and temporarily ignored monster avoidance " +
+                "restored the original route and temporarily ignored monster avoidance " +
                 "for this destination.");
         }
         catch (Exception exception)

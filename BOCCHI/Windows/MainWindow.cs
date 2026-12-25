@@ -925,10 +925,10 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
         var rotationState = rotationEnabled ? rotation.GetStateLabel(automator) : T("runtime.not_enabled");
         var rotationRemaining = rotation.GetRemainingLabel(automator);
         var rotationPopulation = rotation.CurrentPopulation?.ToString() ?? "--";
-        var vnavmesh = automator.GetVnavmeshAvailability();
-        var vnavmeshLabel = vnavmesh.IsAvailable
-            ? string.Format(T("runtime.vnav_available"), vnavmesh.DisplayVersion?.ToString() ?? T("runtime.version_unknown"))
-            : vnavmesh.Status == Pathfinding.VnavmeshAvailabilityStatus.Missing
+        var navigation = automator.GetVnavmeshAvailability();
+        var navigationLabel = navigation.IsAvailable
+            ? string.Format(T("runtime.vnav_available"), navigation.DisplayVersion?.ToString() ?? T("runtime.version_unknown"))
+            : navigation.Status == Pathfinding.VnavmeshAvailabilityStatus.Missing
                 ? T("runtime.not_installed")
                 : T("runtime.not_loaded");
 
@@ -938,7 +938,7 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
             DrawKeyValueRow(T("runtime.current_target"), activityName);
             DrawKeyValueRow(T("runtime.target_stage"), activityState);
             DrawKeyValueRow(T("runtime.rotation"), string.Format(T("runtime.rotation_value"), rotationState, rotationRemaining, rotationPopulation));
-            DrawKeyValueRow("vnavmesh", vnavmeshLabel);
+            DrawKeyValueRow(Pathfinding.NavigationService.DisplayName, navigationLabel);
             ImGui.EndTable();
         }
     }

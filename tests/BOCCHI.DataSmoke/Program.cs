@@ -3969,6 +3969,9 @@ Assert(SelfDefensePolicy.ShouldDefend(noActivity: true, isWaitActivity: false, p
 
 CarrotPortChecks.Run();
 CarrotLifecycleChecks.Run();
+MtrIpcChecks.Run();
+NavigationChoiceChecks.Run();
+MtrRouteChecks.Run();
 CarrotNavigationChecks.Run();
 CarrotScopeChecks.Run();
 CarrotCombatChecks.Run();

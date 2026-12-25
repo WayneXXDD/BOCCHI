@@ -2,8 +2,15 @@
   "modules": {
     "pathfinder": {
       "config": {
+        "navigation_provider": {
+          "label": "尋路插件",
+          "tooltip": "選擇自動時優先使用 MappingTheRealm 2.0, 無法使用時選用 vnavmesh. 切換前請先停止自動化和尋路.",
+          "options": {
+            "auto": "自動"
+          }
+        },
         "title": "路徑規劃設定",
-        "text": "此設定與尋寶或尋找胡蘿蔔功能相關\n成本將與路徑的總距離 (以米為單位)進行比較",
+        "text": "所有模式共用同一個尋路插件.\n尋寶和尋找胡蘿蔔時, 會比較傳送成本與路徑總距離.",
         "return_cost": {
           "label": "返回家園的成本",
           "tooltip": "設定使用亞返回返回家園時的成本"

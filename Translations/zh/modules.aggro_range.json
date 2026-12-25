@@ -33,7 +33,7 @@
         },
         "draw_avoidance_path": {
           "label": "调试显示避让路线点",
-          "tooltip": "用青色小圆显示当前提交给 vnavmesh 的修正路线点。"
+          "tooltip": "用青色小圆显示修正后的路线点。"
         },
         "max_draw_distance": {
           "label": "最大绘制距离",

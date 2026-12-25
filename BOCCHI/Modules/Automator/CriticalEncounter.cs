@@ -136,7 +136,7 @@ public class CriticalEncounter : Activity
         get => source.CriticalEncounters[data.Id];
     }
 
-    public CriticalEncounter(EventData data, Lifestream lifestream, VNavmesh vnav, AutomatorModule module, CriticalEncountersModule source)
+    public CriticalEncounter(EventData data, Lifestream lifestream, NavigationClient vnav, AutomatorModule module, CriticalEncountersModule source)
         : base(data, lifestream, vnav, module)
     {
         this.source = source;

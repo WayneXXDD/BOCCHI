@@ -67,7 +67,7 @@ public static class NodeDataPrecomputer
             cancellationToken);
     }
 
-    private static async Task<NodeDataSchema> ComputeCoreAsync(
+    internal static async Task<NodeDataSchema> ComputeCoreAsync(
         IReadOnlyCollection<HuntNode> sourceNodes,
         IReadOnlyCollection<HuntAethernet> aethernets,
         Func<Vector3, Vector3, CancellationToken, Task<List<Vector3>>> pathfind,
@@ -176,7 +176,7 @@ public static class NodeDataPrecomputer
                     taskOwnershipTransferred = true;
                     cancellationToken.ThrowIfCancellationRequested();
                     failure?.Invoke(
-                        $"vnavmesh timed out after {effectiveSegmentTimeout.TotalSeconds:F0}s for {label}; " +
+                        $"Navigation timed out after {effectiveSegmentTimeout.TotalSeconds:F0}s for {label}; " +
                         "the segment was omitted.");
                     return null;
                 }
@@ -191,7 +191,7 @@ public static class NodeDataPrecomputer
                 cancellationToken.ThrowIfCancellationRequested();
                 if (path == null || path.Count <= 1)
                 {
-                    failure?.Invoke($"No vnavmesh path for {label}; the segment was omitted.");
+                    failure?.Invoke($"No path for {label}; the segment was omitted.");
                     return null;
                 }
 
@@ -203,7 +203,7 @@ public static class NodeDataPrecomputer
             }
             catch (Exception ex)
             {
-                failure?.Invoke($"vnavmesh failed for {label}: {ex.GetBaseException().Message}");
+                failure?.Invoke($"Navigation failed for {label}: {ex.GetBaseException().Message}");
                 return null;
             }
             finally

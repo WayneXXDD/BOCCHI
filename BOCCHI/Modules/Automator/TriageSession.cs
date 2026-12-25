@@ -62,7 +62,7 @@ public sealed class TriageSession
     }
 
     /// <summary>Returns true while triage owns the player.</summary>
-    public bool Update(AutomatorModule module, VNavmesh vnav)
+    public bool Update(AutomatorModule module, NavigationClient vnav)
     {
         if (!armed)
         {
@@ -157,7 +157,7 @@ public sealed class TriageSession
         }
     }
 
-    private bool Finish(VNavmesh vnav, string reason)
+    private bool Finish(NavigationClient vnav, string reason)
     {
         if (raiseJob != null)
         {

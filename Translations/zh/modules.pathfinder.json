@@ -2,8 +2,15 @@
   "modules": {
     "pathfinder": {
       "config": {
+        "navigation_provider": {
+          "label": "寻路插件",
+          "tooltip": "自动优先使用 MappingTheRealm 2.0，不可用时改用 vnavmesh。切换前请先停止自动模式和寻路。",
+          "options": {
+            "auto": "自动"
+          }
+        },
         "title": "路径规划设置",
-        "text": "此设置与寻宝或寻找胡萝卜功能相关\n成本将与路径的总距离（以米为单位）进行比较",
+        "text": "各模式共用同一个寻路插件。\n寻宝和寻找胡萝卜时，会比较传送成本与路径总距离。",
         "return_cost": {
           "label": "返回家园的成本",
           "tooltip": "设置使用亚返回返回家园时的成本"

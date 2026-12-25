@@ -75,7 +75,7 @@ public class TeleportChain(
             return chain;
         }
 
-        var vnav = module.GetIPCSubscriber<VNavmesh>();
+        var vnav = NavigationService.Current;
         // Resolve the source from the navigation plan when available. Generic
         // manual callers are already required to be near a shard, so their
         // closest known shard is the correct fallback.
@@ -176,7 +176,7 @@ public class TeleportChain(
                     // vnavmesh can briefly unregister its IPC methods while
                     // reloading. Keep waiting instead of letting AbortOnError
                     // kill the approach chain.
-                    Svc.Log.Warning(exception, "vnavmesh IPC unavailable while approaching the source aethernet.");
+                    Svc.Log.Warning(exception, "Navigation IPC unavailable while approaching the source aethernet.");
                     return false;
                 }
 
@@ -213,7 +213,7 @@ public class TeleportChain(
                 }
 
                 FailureReason =
-                    $"vnavmesh could not reach interaction range of source aethernet {source.Aethernet} " +
+                    $"Navigation could not reach interaction range of source aethernet {source.Aethernet} " +
                     $"(distance={ZoneData.GetDistanceToAethernetShard(source):F2}, range={interactRange:F2}).";
                 vnav.Stop();
                 Svc.Log.Warning($"Aethernet teleport aborted before IPC: {FailureReason}");

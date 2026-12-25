@@ -205,11 +205,11 @@ public class AutomatorModule : Module
             Plugin.Chain.Abort();
             try
             {
-                GetIPCSubscriber<VNavmesh>().Stop();
+                NavigationService.Current.Stop();
             }
             catch (Exception exception)
             {
-                Svc.Log.Warning(exception, $"Could not stop vnavmesh while switching to {mode}.");
+                Svc.Log.Warning(exception, $"Could not stop navigation while switching to {mode}.");
             }
 
             PromeRotationController.Stop();
@@ -400,9 +400,9 @@ public class AutomatorModule : Module
         // terminate them before refreshing, including South Horn <-> North Horn.
         Plugin.Chain.Abort();
         AggroAvoidanceNavigation.Stop();
-        if (TryGetIPCSubscriber<VNavmesh>(out var navigation) && navigation != null)
+        if (NavigationService.TryGet(out var navigation) && navigation != null)
         {
-            TryStopStep(() => AggroAvoidanceNavigation.Stop(navigation), "stop vnavmesh after territory change");
+            TryStopStep(() => AggroAvoidanceNavigation.Stop(navigation), "stop navigation after territory change");
         }
         SetAiProviderEnabled(false);
         PromeRotationController.Stop();
@@ -504,9 +504,9 @@ public class AutomatorModule : Module
 
     private bool AdvanceStartRequest()
     {
-        if (!TryGetIPCSubscriber<VNavmesh>(out var navigation)
+        if (!NavigationService.TryGet(out var navigation)
             || navigation == null
-            || !navigation.IsReady())
+            || (navigation.Mapping == null || BOCCHI.Data.ZoneData.IsInOccultCrescent()) && !navigation.IsReady())
         {
             SetStartStage(T("run_state.waiting_vnavmesh"));
             return false;
@@ -792,20 +792,20 @@ public class AutomatorModule : Module
 
     private bool TryStopMovementProviders(int completedAttempts = 0)
     {
-        var navigationStopped = !IsPluginLoaded(VnavmeshAvailabilityPolicy.PluginInternalName);
+        var navigationStopped = !NavigationService.Availability.IsAvailable;
         if (!navigationStopped)
         {
             try
             {
-                if (TryGetIPCSubscriber<VNavmesh>(out var navigation) && navigation != null)
+                if (NavigationService.TryGet(out var navigation) && navigation != null)
                 {
                     AggroAvoidanceNavigation.Stop(navigation);
-                    navigationStopped = true;
+                    navigationStopped = !navigation.IsStopping;
                 }
             }
             catch (Exception exception)
             {
-                LogStopDrainFailure(exception, "vnavmesh", completedAttempts);
+                LogStopDrainFailure(exception, NavigationService.DisplayName, completedAttempts);
             }
         }
 
@@ -849,16 +849,7 @@ public class AutomatorModule : Module
         }
     }
 
-    public VnavmeshAvailabilityCheck GetVnavmeshAvailability()
-    {
-        var plugin = Svc.PluginInterface.InstalledPlugins.FirstOrDefault(p =>
-            string.Equals(p.InternalName, VnavmeshAvailabilityPolicy.PluginInternalName, StringComparison.OrdinalIgnoreCase));
-
-        return VnavmeshAvailabilityPolicy.Evaluate(
-            plugin != null,
-            plugin?.IsLoaded == true,
-            plugin?.Version);
-    }
+    public VnavmeshAvailabilityCheck GetVnavmeshAvailability() => NavigationService.Availability;
 
     private bool EnsureVnavmeshAvailable()
     {

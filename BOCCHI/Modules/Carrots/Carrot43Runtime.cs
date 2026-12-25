@@ -58,8 +58,8 @@ public sealed class Carrot43Runtime
         var treasure = new Upstream43.TreasureConfig(config);
         var player = new LegacyPlayer();
         var zones = new LegacyZones();
-        navigation = new LegacyNavigation(module);
         Core? core = null;
+        navigation = new LegacyNavigation(() => core?.Phase == CarrotHuntPhase.OpeningBunny);
         tracker = new Upstream43.CarrotTracker(Svc.Objects, player, zones, treasure, () => core!);
         var ninja = new Upstream43.NinjaHideAssist(player, Svc.Condition, new LegacySupportJobs(), Svc.Log);
         core = new Core(tracker, treasure, new UIConfig(), new MovementConfig(config),
@@ -239,14 +239,12 @@ public sealed class Carrot43Runtime
             float bestScore = float.MinValue;
             try
             {
-                // Official vnavmesh mesh projection API; the move itself still requests a full path.
-                var query = Svc.PluginInterface.GetIpcSubscriber<System.Numerics.Vector3, float, float,
-                    System.Numerics.Vector3?>("vnavmesh.Query.Mesh.NearestPoint");
+                var query = NavigationService.Current;
                 foreach (float angle in new[] { 0f, 0.55f, -0.55f, 1.1f, -1.1f })
                 {
                     float cos = MathF.Cos(angle), sin = MathF.Sin(angle);
                     var heading = new System.Numerics.Vector3(direction.X*cos-direction.Z*sin, 0, direction.X*sin+direction.Z*cos);
-                    var projected = query.InvokeFunc(position+heading*45f, 10f, 8f);
+                    var projected = query.FindNearestPointOnMesh(position+heading*45f, 10f, 8f);
                     if (projected is not { } point || MathF.Abs(point.Y-position.Y)>10f
                         || System.Numerics.Vector3.DistanceSquared(point,position)<225f) continue;
                     if (blocked.Any(p => System.Numerics.Vector3.DistanceSquared(point,p)<100f)) continue;

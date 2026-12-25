@@ -227,7 +227,7 @@ public sealed class FarmerYields
         Svc.Log.Info("[MobFarmer] Crystal buffs are low; returning to base camp for them.");
         module.Farmer.SetSuspended(true, FarmerYieldReason.CrystalBuffs);
         startedBuffs = true;
-        var vnav = module.GetIPCSubscriber<VNavmesh>();
+        var vnav = NavigationService.Current;
         var lifestream = module.GetIPCSubscriber<Lifestream>();
         Plugin.Chain.Submit(new ReturnTeleportWalkChain(vnav, lifestream, startingPoint, shard));
         return true;

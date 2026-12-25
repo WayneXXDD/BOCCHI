@@ -531,13 +531,13 @@
         }
       },
       "run_state": {
-        "vnavmesh_missing": "vnavmesh がインストールされていません",
-        "vnavmesh_not_loaded": "vnavmesh が読み込まれていません",
-        "vnavmesh_unknown": "vnavmesh の状態を確認できません",
+        "vnavmesh_missing": "選択した経路検索プラグインがインストールされていません",
+        "vnavmesh_not_loaded": "経路検索プラグインが未ロードか、バージョンが非対応です",
+        "vnavmesh_unknown": "経路検索プラグインの状態を確認できません",
         "lifestream_not_loaded": "Lifestream が読み込まれていません",
         "waiting_dependencies": "ナビゲーション依存関係を待機中",
         "preparing_entry": "蜃気楼の島への入場を準備中",
-        "waiting_vnavmesh": "vnavmesh を待機中",
+        "waiting_vnavmesh": "経路検索プラグインを待機中",
         "waiting_lifestream": "Lifestream を待機中",
         "entry_request_failed": "設定された蜃気楼の島への入場を申請できませんでした",
         "entry_preparation_failed": "エリア入場の準備に失敗しました"

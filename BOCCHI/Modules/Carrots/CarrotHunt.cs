@@ -247,7 +247,7 @@ public class CarrotHunt(CarrotsModule module) : Hunter(module)
         {
             try
             {
-                if (m.TryGetIPCSubscriber<Ocelot.IPC.VNavmesh>(out var navigation) && navigation != null)
+                if (NavigationService.TryGet(out var navigation) && navigation != null)
                 {
                     AggroAvoidanceNavigation.Stop(navigation);
                     navigationRecovery.Stop(navigation);

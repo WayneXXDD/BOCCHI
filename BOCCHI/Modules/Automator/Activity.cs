@@ -30,7 +30,7 @@ public abstract class Activity : IDisposable
 
     private readonly Lifestream lifestream;
 
-    protected readonly VNavmesh vnav;
+    protected readonly NavigationClient vnav;
 
     protected readonly AutomatorModule module;
 
@@ -64,7 +64,7 @@ public abstract class Activity : IDisposable
     // Return cast cannot complete, turns into an infinite reselect loop.
     private const float BaseCampReturnDestinationProximityYalms = 60f;
 
-    protected unsafe Activity(EventData data, Lifestream lifestream, VNavmesh vnav, AutomatorModule module)
+    protected unsafe Activity(EventData data, Lifestream lifestream, NavigationClient vnav, AutomatorModule module)
     {
         this.data = data;
         this.lifestream = lifestream;

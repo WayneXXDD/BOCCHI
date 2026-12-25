@@ -229,13 +229,13 @@ public sealed class NinjaHideTravel(string name, float enterFloor = 0f)
     public bool IsHolding { get; private set; }
 
     /// <summary>Returns false while the player must stand still to swap gear or cast Hide.</summary>
-    public bool Prepare(TreasureConfig config, Ocelot.IPC.VNavmesh vnav)
+    public bool Prepare(TreasureConfig config, NavigationClient vnav)
     {
         IsHolding = !PrepareCore(config, vnav);
         return !IsHolding;
     }
 
-    private bool PrepareCore(TreasureConfig config, Ocelot.IPC.VNavmesh vnav)
+    private bool PrepareCore(TreasureConfig config, NavigationClient vnav)
     {
         if (!config.UseNinjaHideOnDangerousRoutes)
         {

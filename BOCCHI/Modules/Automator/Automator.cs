@@ -147,7 +147,7 @@ public class Automator
             return;
         }
 
-        var vnav = module.GetIPCSubscriber<VNavmesh>();
+        var vnav = NavigationService.Current;
         var lifestream = module.GetIPCSubscriber<Lifestream>();
         if (!vnav.IsReady() || !lifestream.IsReady())
         {
@@ -523,7 +523,7 @@ public class Automator
         }
     }
 
-    private static CriticalEncounter? FindCriticalEncounter(AutomatorModule module, Lifestream lifestream, VNavmesh vnav)
+    private static CriticalEncounter? FindCriticalEncounter(AutomatorModule module, Lifestream lifestream, NavigationClient vnav)
     {
         if (!module.TryGetModule<CriticalEncountersModule>(out var source) || source == null)
         {
@@ -637,7 +637,7 @@ public class Automator
     }
 
     /// <summary>The FATE the player stands in, when BOCCHI would do it.</summary>
-    private static unsafe FateActivity? FindCurrentFate(AutomatorModule module, Lifestream lifestream, VNavmesh vnav)
+    private static unsafe FateActivity? FindCurrentFate(AutomatorModule module, Lifestream lifestream, NavigationClient vnav)
     {
         var manager = FFXIVClientStructs.FFXIV.Client.Game.Fate.FateManager.Instance();
         var currentFateId = manager != null ? (uint)manager->GetCurrentFateId() : 0u;
@@ -662,7 +662,7 @@ public class Automator
         return wanted ? new FateActivity(fate.Data, lifestream, vnav, module, fate) : null;
     }
 
-    private FateActivity? FindFate(AutomatorModule module, Lifestream lifestream, VNavmesh vnav)
+    private FateActivity? FindFate(AutomatorModule module, Lifestream lifestream, NavigationClient vnav)
     {
         if (!module.TryGetModule<FatesModule>(out var source) || source == null)
         {
@@ -833,7 +833,7 @@ public class Automator
         Svc.Log.Info($"Queued forced base-camp return after {reason} (extra wait {postActivityReturnExtraDelayMs} ms).");
     }
 
-    private bool TryStartRepair(AutomatorModule module, VNavmesh vnav)
+    private bool TryStartRepair(AutomatorModule module, NavigationClient vnav)
     {
         var threshold = module.Config.AutoRepairThreshold;
         if (threshold <= 0 || DateTime.UtcNow < nextRepairAttemptAt || Svc.Condition[ConditionFlag.InCombat])
@@ -887,7 +887,7 @@ public class Automator
                    pots.PotWorkEnabled);
     }
 
-    private bool ShouldYieldHunt(AutomatorModule module, Lifestream lifestream, VNavmesh vnav, out string reason)
+    private bool ShouldYieldHunt(AutomatorModule module, Lifestream lifestream, NavigationClient vnav, out string reason)
     {
         reason = string.Empty;
         if (ForkedTowerRegistration.TryFindRegistrable(module, out _))
@@ -977,7 +977,7 @@ public class Automator
     }
 
     /// <summary>Runs the coffer farm. Returns true while it owns this update.</summary>
-    private bool UpdatePotChestFarm(AutomatorModule module, VNavmesh vnav)
+    private bool UpdatePotChestFarm(AutomatorModule module, NavigationClient vnav)
     {
         var hasBuff = PotChestFarm.HasCacheMe();
         if (!hasBuff)
@@ -1061,7 +1061,7 @@ public class Automator
             .FirstOrDefault();
     }
 
-    private static ForkedTowerWaitActivity? FindForkedTowerWait(AutomatorModule module, Lifestream lifestream, VNavmesh vnav)
+    private static ForkedTowerWaitActivity? FindForkedTowerWait(AutomatorModule module, Lifestream lifestream, NavigationClient vnav)
     {
         if (!ForkedTowerRegistration.TryFindRegistrable(module, out var pad))
         {
@@ -1081,7 +1081,7 @@ public class Automator
            && left <= TimeSpan.FromMinutes(5)
            && InstanceDutyTimerPolicy.HasStayDurationElapsed(left, TimeSpan.FromMinutes(module.Config.InstanceStayMinutes));
 
-    private static PotWaitActivity? FindPotWait(AutomatorModule module, Lifestream lifestream, VNavmesh vnav)
+    private static PotWaitActivity? FindPotWait(AutomatorModule module, Lifestream lifestream, NavigationClient vnav)
     {
         var pots = PotContext.CaptureForWait(module);
         if (module.RunMode == AutomatorRunMode.Completionist

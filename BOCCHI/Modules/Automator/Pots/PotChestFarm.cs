@@ -240,7 +240,7 @@ public sealed class PotChestFarm
         return Svc.Objects.LocalPlayer?.StatusList.Any(status => status.StatusId == CacheMeStatusId) == true;
     }
 
-    public void Update(VNavmesh vnav)
+    public void Update(NavigationClient vnav)
     {
         if (IsFinished)
         {
@@ -375,12 +375,12 @@ public sealed class PotChestFarm
         }
     }
 
-    public void Stop(VNavmesh? vnav, string reason)
+    public void Stop(NavigationClient? vnav, string reason)
     {
         Finish(vnav, reason);
     }
 
-    private void Finish(VNavmesh? vnav, string reason)
+    private void Finish(NavigationClient? vnav, string reason)
     {
         if (IsFinished)
         {
@@ -422,7 +422,7 @@ public sealed class PotChestFarm
         return PotApproach.CrossesOtherFate(current, potFate, HasCacheMe());
     }
 
-    private bool UpdateSelfDefense(VNavmesh vnav)
+    private bool UpdateSelfDefense(NavigationClient vnav)
     {
         var combat = Svc.Condition[ConditionFlag.InCombat];
         if (!combat || PassingThroughFate(FateId))
@@ -523,7 +523,7 @@ public sealed class PotChestFarm
 
     // ---- Phases -------------------------------------------------------------
 
-    private void HandleWaitingForBuff(VNavmesh vnav, DateTimeOffset now)
+    private void HandleWaitingForBuff(NavigationClient vnav, DateTimeOffset now)
     {
         if (HasCacheMe())
         {
@@ -555,7 +555,7 @@ public sealed class PotChestFarm
         Finish(vnav, "no Cache Me If You Can after the pot");
     }
 
-    private void HandleElixirAtCenter(VNavmesh vnav, DateTimeOffset now)
+    private void HandleElixirAtCenter(NavigationClient vnav, DateTimeOffset now)
     {
         if (hints.TryGetEventSince(hintBaseline, out var evt))
         {
@@ -605,7 +605,7 @@ public sealed class PotChestFarm
         UseElixir(now);
     }
 
-    private void HandleSearchingCandidates(VNavmesh vnav, DateTimeOffset now)
+    private void HandleSearchingCandidates(NavigationClient vnav, DateTimeOffset now)
     {
         var player = Svc.Objects.LocalPlayer!;
         if (FindUnopenedRevealNear(player.Position, RevealSearchRadius, allowUntargetableWithin: UntargetableRevealRadius) is { } nearby)
@@ -742,7 +742,7 @@ public sealed class PotChestFarm
         }
     }
 
-    private void HandleOpeningReveal(VNavmesh vnav, DateTimeOffset now)
+    private void HandleOpeningReveal(NavigationClient vnav, DateTimeOffset now)
     {
         var player = Svc.Objects.LocalPlayer!;
         var reveal = FindActiveReveal(player.Position, now)
@@ -792,7 +792,7 @@ public sealed class PotChestFarm
         }
     }
 
-    private void HandleBlindSweep(VNavmesh vnav, DateTimeOffset now)
+    private void HandleBlindSweep(NavigationClient vnav, DateTimeOffset now)
     {
         while (blindChests.Count > 0 && IsPadOpened(blindChests.Peek()))
         {
@@ -913,7 +913,7 @@ public sealed class PotChestFarm
         return true;
     }
 
-    private bool TryNarrowByHint(VNavmesh vnav, PotLogEvent evt)
+    private bool TryNarrowByHint(NavigationClient vnav, PotLogEvent evt)
     {
         var from = elixirHintOrigin ?? evt.Origin ?? Svc.Objects.LocalPlayer?.Position ?? Vector3.Zero;
         var extraReading = directionCheck.Pending;
@@ -996,7 +996,7 @@ public sealed class PotChestFarm
         SetPhase(PotChestFarmPhase.SearchingCandidates);
     }
 
-    private void ResumeSearchOrBlind(VNavmesh vnav)
+    private void ResumeSearchOrBlind(NavigationClient vnav)
     {
         ClearOpenTarget();
         if (candidates.Count > 0)
@@ -1024,7 +1024,7 @@ public sealed class PotChestFarm
         FallBackToBlind(vnav, "no candidates left");
     }
 
-    private void SwitchToRerollPool(VNavmesh vnav)
+    private void SwitchToRerollPool(NavigationClient vnav)
     {
         if (!includeRerolls || onRerollPool)
         {
@@ -1040,7 +1040,7 @@ public sealed class PotChestFarm
         NarrowTo(pool);
     }
 
-    private bool EnsureSecondChancePool(VNavmesh vnav)
+    private bool EnsureSecondChancePool(NavigationClient vnav)
     {
         if (onRerollPool && pool.Count > 0)
         {
@@ -1062,7 +1062,7 @@ public sealed class PotChestFarm
         return true;
     }
 
-    private bool TryActivateRerollPool(VNavmesh vnav, bool markOpened)
+    private bool TryActivateRerollPool(NavigationClient vnav, bool markOpened)
     {
         if (rerollPads.Count == 0)
         {
@@ -1088,7 +1088,7 @@ public sealed class PotChestFarm
         return true;
     }
 
-    private void FallBackToBlind(VNavmesh vnav, string reason)
+    private void FallBackToBlind(NavigationClient vnav, string reason)
     {
         hints.Disarm();
         List<Vector3> positions;
@@ -1141,7 +1141,7 @@ public sealed class PotChestFarm
         return positions.OrderBy(position => PotTreasureFilter.Distance2D(position, from)).ToList();
     }
 
-    private void SkipCandidate(VNavmesh vnav, string reason)
+    private void SkipCandidate(NavigationClient vnav, string reason)
     {
         if (candidates.Count > 0)
         {
@@ -1165,7 +1165,7 @@ public sealed class PotChestFarm
         (own != null && own.Territory == zone && own.At >= start && own.At <= now &&
          now - own.At < RevealPhaseTimeout && now - lost < PostBuffGrace);
 
-    private bool TryFinishRevealAfterBuff(VNavmesh vnav, DateTimeOffset now)
+    private bool TryFinishRevealAfterBuff(NavigationClient vnav, DateTimeOffset now)
     {
         buffLostAt ??= now;
         if (now - buffLostAt.Value >= PostBuffGrace)
@@ -1242,7 +1242,7 @@ public sealed class PotChestFarm
         Svc.Log.Info($"[Pots] Reveal timeout: fate={FateId}, origin={own.Origin}, valid={reveals.Count}, failed={failedChests.Count}, elapsed={(now - own.At).TotalSeconds:F1}s, bonus={evidence.Bonus}, passes={evidence.Passes}, seen={evidence.Seen}, nearest={evidence.Nearest}.");
     }
 
-    private void FinishReveal(VNavmesh vnav, bool opened)
+    private void FinishReveal(NavigationClient vnav, bool opened)
     {
         if (opened)
         {
@@ -1455,7 +1455,7 @@ public sealed class PotChestFarm
         interactAttempted = false;
     }
 
-    private OpenResult TryOpen(VNavmesh vnav, IGameObject target, DateTimeOffset now)
+    private OpenResult TryOpen(NavigationClient vnav, IGameObject target, DateTimeOffset now)
     {
         if (IsOpened(target))
         {
@@ -1488,7 +1488,7 @@ public sealed class PotChestFarm
         {
             if (!ExhaustedPaths(vnav, target.Position, distance, now))
             {
-                MoveTo(vnav, target.Position, now, mount: distance > MountDistance);
+                MoveTo(vnav, target.Position, now, mount: distance > MountDistance, coffer: target);
                 return OpenResult.Pending;
             }
             if (!PotApproach.CanOpen(distance, true))
@@ -1633,14 +1633,14 @@ public sealed class PotChestFarm
 
     // ---- Movement --------------------------------------------------------------
 
-    private PadResult PreparePad(VNavmesh vnav, Vector3 seed, out Vector3 target)
+    private PadResult PreparePad(NavigationClient vnav, Vector3 seed, out Vector3 target)
     {
         if (padRoute.Cached(seed, out target)) return PadResult.Ready;
         if (padRoute.Waiting(seed, Environment.TickCount64)) return PadResult.Wait;
         return ProbePad(vnav, seed, out target);
     }
 
-    private PadResult ProbePad(VNavmesh vnav, Vector3 seed, out Vector3 target)
+    private PadResult ProbePad(NavigationClient vnav, Vector3 seed, out Vector3 target)
     {
         target = seed;
         try
@@ -1666,7 +1666,8 @@ public sealed class PotChestFarm
         }
     }
 
-    private void MoveTo(VNavmesh vnav, Vector3 destination, DateTimeOffset now, bool mount = true, bool staticPad = false)
+    private void MoveTo(NavigationClient vnav, Vector3 destination, DateTimeOffset now, bool mount = true,
+        bool staticPad = false, IGameObject? coffer = null)
     {
         var player = Svc.Objects.LocalPlayer!;
         if (smart ? steering.Waiting(Environment.TickCount64) : detours.Waiting(destination, now))
@@ -1723,8 +1724,19 @@ public sealed class PotChestFarm
         // Coffers can sit just off the navmesh; walk the last stretch straight.
         if ((!smart || steering.Attempts == 0) && !passing && !detours.Retrying && !route.WalkedIn && PotApproach.CanWalkIn(distance, target.Y - player.Position.Y, !moving, sameDestination))
         {
-            route.WalkedIn = true;
-            vnav.FollowPath([player.Position, target], false);
+            route.WalkedIn = vnav.FollowPath([player.Position, target], false);
+            return;
+        }
+
+        // Keep the original game-object lock and all open/receipt checks. Never
+        // ask MTR to pick between two same-type coffers or use bogus Y=-500.
+        if (vnav.Mapping != null && coffer is { IsTargetable: true } && openTargetId == coffer.GameObjectId
+            && !passing && !detours.Retrying && !sameDestination && route.Retries == 0
+            && (!smart || steering.Attempts == 0) && RevealCofferBaseIds.Contains(coffer.BaseId)
+            && InteractionApproach.Unique(coffer.BaseId, destination, openTargetId))
+        {
+            meshGoal = target;
+            AggroAvoidanceNavigation.PathfindPot(vnav, target, smart ? steering : null, coffer.BaseId);
             return;
         }
 
@@ -1754,7 +1766,7 @@ public sealed class PotChestFarm
         return position.Y < -250f ? position with { Y = playerY } : position;
     }
 
-    private static Vector3? ProjectProbe(VNavmesh vnav, Vector3 point)
+    private static Vector3? ProjectProbe(NavigationClient vnav, Vector3 point)
     {
         try
         {
@@ -1767,7 +1779,7 @@ public sealed class PotChestFarm
         }
     }
 
-    private static Vector3 SnapToMesh(VNavmesh vnav, Vector3 seed)
+    private static Vector3 SnapToMesh(NavigationClient vnav, Vector3 seed)
     {
         try
         {
@@ -1788,7 +1800,7 @@ public sealed class PotChestFarm
         return seed;
     }
 
-    private void StopMoving(VNavmesh? vnav, bool blocked = false)
+    private void StopMoving(NavigationClient? vnav, bool blocked = false)
     {
         lastPathDestination = null;
         meshGoal = null;
@@ -1801,7 +1813,7 @@ public sealed class PotChestFarm
         }
         catch (Exception exception)
         {
-            Svc.Log.Debug($"[Pots] Could not stop vnavmesh: {exception.Message}");
+            Svc.Log.Debug($"[Pots] Could not stop navigation: {exception.Message}");
         }
     }
 
@@ -1820,7 +1832,7 @@ public sealed class PotChestFarm
         return retry;
     }
 
-    private bool ExhaustedPaths(VNavmesh vnav, Vector3 target, float distance, DateTimeOffset now, bool staticPad = false, bool bonusPad = false, bool corridor = false, bool primaryPad = false)
+    private bool ExhaustedPaths(NavigationClient vnav, Vector3 target, float distance, DateTimeOffset now, bool staticPad = false, bool bonusPad = false, bool corridor = false, bool primaryPad = false)
     {
         if (smart)
         {
@@ -1901,7 +1913,7 @@ public sealed class PotChestFarm
                     return true;
                 passing = true;
                 detours = new PotDetourBudget();
-                Svc.Log.Info("[Pots] Repeated blocked detours; using original vnavmesh for up to 15s.");
+                Svc.Log.Info("[Pots] Repeated blocked detours; using original route for up to 15s.");
             }
             else
                 Svc.Log.Info("[Pots] Blocked route stopped; retrying in 2s.");

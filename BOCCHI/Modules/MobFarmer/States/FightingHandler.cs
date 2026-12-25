@@ -73,7 +73,7 @@ public class FightingHandler(MobFarmerModule module) : FarmerPhaseHandler(module
         if (shouldReturnHome && !anyInCombat && !Plugin.Chain.IsRunning && EzThrottler.Throttle("Fighting.ReturnHome", 500))
         {
             StopPromeRotationForTravel();
-            var vnav = Module.GetIPCSubscriber<VNavmesh>();
+            var vnav = NavigationService.Current;
             if (!vnav.IsRunning())
             {
                 Plugin.Chain.Submit(() =>

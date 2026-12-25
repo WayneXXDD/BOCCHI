@@ -11,12 +11,12 @@ public class PathfindAndMoveToChain : OwnedChainFactory
 {
     private readonly Vector3 destination;
 
-    private readonly VNavmesh vnav;
+    private readonly NavigationClient vnav;
 
     private readonly Func<bool>? stopCheck;
 
     public PathfindAndMoveToChain(
-        VNavmesh vnav,
+        NavigationClient vnav,
         Vector3 destination,
         float maxRadius = 1f,
         float minRadius = 0f,
@@ -28,7 +28,7 @@ public class PathfindAndMoveToChain : OwnedChainFactory
     }
 
     public static PathfindAndMoveToChain RandomNearby(
-        VNavmesh vnav,
+        NavigationClient vnav,
         Vector3 destination,
         float maxRadius = 1f,
         float minRadius = 0f,

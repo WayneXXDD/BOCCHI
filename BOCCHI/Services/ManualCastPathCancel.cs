@@ -69,7 +69,7 @@ public sealed unsafe class ManualCastPathCancel : IDisposable
                 && Plugin.Chain.IsRunning
                 && !AutomationOwnsMovement())
             {
-                var vnav = plugin.IPC.GetSubscriber<VNavmesh>();
+                var vnav = NavigationService.Current;
                 var lifestream = plugin.IPC.GetSubscriber<Lifestream>();
                 // Never cut an aethernet hop in half.
                 if (vnav.IsReady()

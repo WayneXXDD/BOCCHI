@@ -531,13 +531,13 @@
         }
       },
       "run_state": {
-        "vnavmesh_missing": "vnavmesh n'est pas installé",
-        "vnavmesh_not_loaded": "vnavmesh n'est pas chargé",
-        "vnavmesh_unknown": "l'état de vnavmesh est inconnu",
+        "vnavmesh_missing": "Le plugin de navigation sélectionné n’est pas installé",
+        "vnavmesh_not_loaded": "Le plugin de navigation n’est pas chargé ou sa version est incompatible",
+        "vnavmesh_unknown": "État du plugin de navigation inconnu",
         "lifestream_not_loaded": "Lifestream n'est pas chargé",
         "waiting_dependencies": "Attente des dépendances de navigation",
         "preparing_entry": "Préparation de l'entrée dans le Croissant occulte",
-        "waiting_vnavmesh": "Attente de vnavmesh",
+        "waiting_vnavmesh": "En attente du plugin de navigation",
         "waiting_lifestream": "Attente de Lifestream",
         "entry_request_failed": "Impossible de demander l'entrée dans la zone configurée du Croissant occulte",
         "entry_preparation_failed": "Échec de la préparation de l'entrée dans la zone"

@@ -9,7 +9,7 @@
         },
         "path_to_destination": {
           "label": "傳送後自動前往事件地點",
-          "tooltip": "透過BOCCHI面板傳送後, 使用vnavmesh導航至下一個事件地點"
+          "tooltip": "透過 BOCCHI 面板傳送後, 自動前往下一個事件地點."
         },
         "return_after_fate": {
           "label": "FATE 結束後返回營地",

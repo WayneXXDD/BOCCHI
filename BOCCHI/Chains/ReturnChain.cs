@@ -87,7 +87,7 @@ public partial class ReturnChain(TeleporterModule module, ReturnChainConfig conf
 
         if (config.ApproachAetheryte)
         {
-            var vnav = module.GetIPCSubscriber<VNavmesh>();
+            var vnav = NavigationService.Current;
             var position = ZoneData.GetBaseCampAethernet().GetData().NavigationPosition;
             var approachStartedAt = 0L;
             long? navigationInactiveSince = null;
@@ -138,7 +138,7 @@ public partial class ReturnChain(TeleporterModule module, ReturnChainConfig conf
                         // vnavmesh can briefly unregister its IPC methods while
                         // reloading. Treat that as "navigation state unknown"
                         // and keep waiting without advancing the stop timer.
-                        Svc.Log.Warning(exception, "vnavmesh IPC unavailable while approaching the base-camp aethernet.");
+                        Svc.Log.Warning(exception, "Navigation IPC unavailable while approaching the base-camp aethernet.");
                         return false;
                     }
 
@@ -154,7 +154,7 @@ public partial class ReturnChain(TeleporterModule module, ReturnChainConfig conf
                         return false;
                     }
 
-                    FailureReason = "vnavmesh stopped before reaching the base-camp aethernet.";
+                    FailureReason = "Navigation stopped before reaching the base-camp aethernet.";
                     return true;
                 }
                 catch (Exception exception)
@@ -351,7 +351,7 @@ public partial class ReturnChain(TeleporterModule module, ReturnChainConfig conf
 
     private Chain ApplyBuffs()
     {
-        if (!module.TryGetIPCSubscriber<VNavmesh>(out var vnav) || vnav == null || !vnav.IsReady())
+        if (!NavigationService.TryGet(out var vnav) || vnav == null || !vnav.IsReady())
             return Chain.Create("ApplyBuffs").DisposeWhenFinished();
 
         var buffs = module.GetModule<BuffModule>();
@@ -424,7 +424,7 @@ public partial class ReturnChain(TeleporterModule module, ReturnChainConfig conf
                 {
                     // Same reload-window guard as the aethernet approach: do
                     // not let a transient IPC failure tear down the buff chain.
-                    Svc.Log.Warning(exception, "vnavmesh IPC unavailable while approaching the knowledge crystal.");
+                    Svc.Log.Warning(exception, "Navigation IPC unavailable while approaching the knowledge crystal.");
                     return false;
                 }
 
@@ -442,7 +442,7 @@ public partial class ReturnChain(TeleporterModule module, ReturnChainConfig conf
 
                 var distance = Vector3.Distance(Player.Position, crystalPosition);
                 FailureReason =
-                    $"vnavmesh stopped {distance:F2}y from the knowledge crystal; "
+                    $"Navigation stopped {distance:F2}y from the knowledge crystal; "
                     + $"buffs require <= {KnowledgeCrystalApproachPolicy.ArrivalDistance:F1}y.";
                 Svc.Log.Warning(FailureReason);
                 throw new InvalidOperationException(FailureReason);

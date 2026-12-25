@@ -8,7 +8,7 @@
         },
         "path_to_destination": {
           "label": "Se diriger vers l'événement après la téléportation",
-          "tooltip": "Utilise vnavmesh pour se diriger vers l'événement suivant après la téléportation via le panel BOCCHI."
+          "tooltip": "Rejoint l’événement suivant après une téléportation depuis le panneau BOCCHI."
         },
         "return_after_critical_encounter": {
           "label": "Retourner à la base après une confrontation critique",

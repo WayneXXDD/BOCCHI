@@ -25,7 +25,7 @@ public class StackingHandler(MobFarmerModule module) : FarmerPhaseHandler(module
 
     public override FarmerPhase? Handle()
     {
-        var vnav = Module.GetIPCSubscriber<VNavmesh>();
+        var vnav = NavigationService.Current;
 
         if (HasRunStack)
         {

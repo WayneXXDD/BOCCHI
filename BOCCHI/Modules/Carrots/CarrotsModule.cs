@@ -134,11 +134,11 @@ public class CarrotsModule(Plugin plugin, Config config) : Module(plugin, config
             return false;
         }
 
-        if (!TryGetIPCSubscriber<VNavmesh>(out var navigation)
+        if (!NavigationService.TryGet(out var navigation)
             || navigation == null
             || !navigation.IsReady())
         {
-            error = "vnavmesh 尚未准备完成。";
+            error = "尋路插件尚未就緒。";
             return false;
         }
 
@@ -155,7 +155,7 @@ public class CarrotsModule(Plugin plugin, Config config) : Module(plugin, config
         if (UseFullHunter)
         {
             if (FullHunter.Start()) return true;
-            error = "Carrot Hunt could not start. Check Fortune Carrots and vnavmesh readiness.";
+            error = "Carrot Hunt could not start. Check Fortune Carrots and navigation readiness.";
             return false;
         }
         hunter.Start();

@@ -33,7 +33,7 @@
         },
         "draw_avoidance_path": {
           "label": "Draw avoidance waypoints",
-          "tooltip": "Draw the corrected vnavmesh waypoints as small cyan circles for testing."
+          "tooltip": "Draw corrected waypoints as small cyan circles for testing."
         },
         "max_draw_distance": {
           "label": "Maximum draw distance",

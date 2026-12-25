@@ -25,17 +25,17 @@ public interface IVNavmeshIpc
 }
 public interface IPathfinder { void Stop(); }
 public interface ILifestreamIpc { }
-public sealed class LegacyNavigation(CarrotsModule module) : IVNavmeshIpc, IPathfinder, ILifestreamIpc
+public sealed class LegacyNavigation(Func<bool> openingBunny) : IVNavmeshIpc, IPathfinder, ILifestreamIpc
 {
     private readonly CarrotNavigationRecovery recovery = new(
         callback => { _ = Svc.Framework.RunOnTick(callback); },
         ex => Svc.Log.Warning(ex, "Carrot 4.3 navigation cancellation failed."));
     private Vector3? target;
     private float radius;
-    private Ocelot.IPC.VNavmesh Nav => module.GetIPCSubscriber<Ocelot.IPC.VNavmesh>();
+    private NavigationClient Nav => NavigationService.Current;
     public bool Draining => recovery.IsDraining;
     public bool Failed => recovery.HasFailed;
-    public bool IsAvailable() => module.TryGetIPCSubscriber<Ocelot.IPC.VNavmesh>(out var v) && v != null;
+    public bool IsAvailable() => NavigationService.TryGet(out var v) && v != null;
     public bool IsNavmeshReady() => IsAvailable() && Nav.IsReady() && !recovery.HasFailed;
     public bool IsPathfinding() => recovery.IsDraining || Nav.IsPathfinding();
     public bool IsRunning() => Nav.IsRunning() || Nav.IsSimpleMoveInProgress();
@@ -44,6 +44,10 @@ public sealed class LegacyNavigation(CarrotsModule module) : IVNavmeshIpc, IPath
         if (!IsNavmeshReady() || recovery.IsDraining) return;
         target = destination;
         radius = Math.Max(0.1f, arrival);
+        if (Nav.Mapping != null && openingBunny()
+            && BOCCHI.Pathfinding.InteractionApproach.Unique(OccultObjectType.BunnyChest, destination)
+            && Nav.Approach(destination, OccultObjectType.BunnyChest, HuntDistances.BunnyInteractRadius))
+            return;
         Nav.PathfindAndMoveTo(destination, fly);
     }
     public void ResetFailure() => recovery.ResetFailure();

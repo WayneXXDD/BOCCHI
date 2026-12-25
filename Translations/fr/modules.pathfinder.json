@@ -2,6 +2,13 @@
   "modules": {
     "pathfinder": {
       "config": {
+        "navigation_provider": {
+          "label": "Plugin de navigation",
+          "tooltip": "Le mode automatique privilégie MappingTheRealm 2.0 et utilise vnavmesh si celui-ci est indisponible. Arrêtez l’automatisation et la navigation avant de changer de plugin.",
+          "options": {
+            "auto": "Automatique"
+          }
+        },
         "detection_range": {
           "label": null,
           "tooltip": null
@@ -22,8 +29,8 @@
           "label": null,
           "tooltip": null
         },
-        "text": null,
-        "title": null,
+        "text": "Tous les modes utilisent le plugin de navigation sélectionné.\nLes chasses aux trésors et aux carottes comparent les coûts de déplacement à la longueur du trajet en yalms.",
+        "title": "Paramètres de navigation",
         "cancel_pathing_on_manual_cast": {
           "label": "Stop pathing when you use a combat action",
           "tooltip": "When the automator, hunts and mob farmer are off but BOCCHI is walking you somewhere (for example to a shard after Return), using a combat action yourself or through a rotation plugin stops the walk so you can fight. Aethernet hops are never cut off."

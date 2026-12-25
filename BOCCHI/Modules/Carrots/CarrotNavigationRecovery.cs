@@ -18,6 +18,13 @@ public sealed class CarrotNavigationRecovery(Action<Action> nextTick, Action<Exc
 
     public void ResetFailure() => HasFailed = false;
 
+    public void Stop(NavigationClient navigation)
+    {
+        // Only the legacy engine needs a global movement lock while draining.
+        if (navigation.Legacy is { } legacy) Stop(legacy);
+        else navigation.Stop();
+    }
+
     public void Stop(VNavmesh navigation)
     {
         navigation.Stop();

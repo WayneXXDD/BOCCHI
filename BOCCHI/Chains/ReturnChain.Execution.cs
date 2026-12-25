@@ -169,7 +169,7 @@ public partial class ReturnChain
             // The native Return action does not require navigation IPC.
             if (module.TryGetIPCSubscriber<Lifestream>(out var lifestream) && lifestream != null && lifestream.IsReady())
                 lifestream.Abort();
-            if (module.TryGetIPCSubscriber<VNavmesh>(out var vnav) && vnav != null && vnav.IsReady())
+            if (NavigationService.TryGet(out var vnav) && (vnav.Mapping != null || vnav.IsReady()))
                 AggroAvoidanceNavigation.Stop(vnav);
             return true;
         }

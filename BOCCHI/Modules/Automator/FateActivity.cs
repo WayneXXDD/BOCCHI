@@ -94,7 +94,7 @@ public static class FateNavigationPolicy
     }
 }
 
-public class FateActivity(EventData data, Lifestream lifestream, VNavmesh vnav, AutomatorModule module, Fate fate)
+public class FateActivity(EventData data, Lifestream lifestream, NavigationClient vnav, AutomatorModule module, Fate fate)
     : Activity(data, lifestream, vnav, module)
 {
     private readonly bool isPot = PotZoneData.IsPotFate(fate.Id);

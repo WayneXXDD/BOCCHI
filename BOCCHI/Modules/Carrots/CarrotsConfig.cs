@@ -21,7 +21,7 @@ public class CarrotsConfig : ModuleConfig
     [Checkbox]
     [Experimental]
     [Illegal]
-    [RequiredPlugin("vnavmesh", "Lifestream")]
+    [RequiredPlugin("Lifestream")]
     [DependsOn(nameof(Enabled))]
     [Label("modules.carrots.config.show_hunt_button.label")]
     public bool EnableCarrotHunt { get; set; } = false;

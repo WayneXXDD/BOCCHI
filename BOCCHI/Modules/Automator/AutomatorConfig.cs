@@ -9,7 +9,7 @@ public class AutomatorConfig : ModuleConfig
 {
     [Checkbox]
     [Illegal]
-    [RequiredPlugin("Lifestream", "vnavmesh")]
+    [RequiredPlugin("Lifestream")]
     [Label("generic.label.enabled")]
     [Tooltip("enabled")]
     public bool Enabled { get; set; } = false;

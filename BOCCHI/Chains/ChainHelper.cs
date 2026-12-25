@@ -90,7 +90,7 @@ public class ChainHelper
 
     public static Func<Chain> PathfindToAndWait(Vector3 destination, float distance)
     {
-        var vnav = IPC.GetSubscriber<VNavmesh>();
+        var vnav = NavigationService.Current;
         return () => Chain.Create()
             .ConditionalThen(_ => Player.DistanceTo(destination) > distance, _ =>
                 Chain.Create()
@@ -102,7 +102,7 @@ public class ChainHelper
 
     public static Func<Chain> MoveToAndWait(Vector3 destination, float distance)
     {
-        var vnav = IPC.GetSubscriber<VNavmesh>();
+        var vnav = NavigationService.Current;
         return () => Chain.Create()
             .ConditionalThen(_ => Player.DistanceTo(destination) > distance, _ =>
                 Chain.Create()

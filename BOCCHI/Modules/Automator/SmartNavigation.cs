@@ -83,7 +83,7 @@ public static class SmartNavigation
     }
 
     public static Task<NavigationPlan> DecideAsync(
-        VNavmesh vnav,
+        NavigationClient vnav,
         Vector3 playerPosition,
         Vector3 destination,
         EventData eventData,
@@ -101,9 +101,7 @@ public static class SmartNavigation
             eventData,
             aethernets,
             baseCamp,
-            (start, end, token) => Task.Run(
-                () => vnav.PathfindCancelable(start, end, false, token),
-                token),
+            (start, end, token) => vnav.CalculateAsync(start, end, false, token),
             returnCost,
             teleportCost,
             failure: failure,
@@ -274,7 +272,7 @@ public static class SmartNavigation
                 baseCamp,
                 returnCost,
                 teleportCost,
-                "vnavmesh did not return a usable path for any candidate route.");
+                "Navigation did not return a usable path for any candidate route.");
         }
 
         var best = candidates
@@ -446,7 +444,7 @@ public static class SmartNavigation
             cancellationToken.ThrowIfCancellationRequested();
             if (path == null || !HuntNavigationPlanner.ReachesDestination(path, destination))
             {
-                failure?.Invoke($"No complete vnavmesh path from {start} to {destination}.");
+                failure?.Invoke($"No complete path from {start} to {destination}.");
                 return null;
             }
 
@@ -461,11 +459,11 @@ public static class SmartNavigation
             {
                 ObserveDetachedTask(pathTask);
                 throw new InvalidOperationException(
-                    $"vnavmesh did not cancel the timed-out path from {start} to {destination}; " +
+                    $"Navigation did not cancel the timed-out path from {start} to {destination}; " +
                     "candidate probing was stopped to avoid overlapping requests.");
             }
 
-            failure?.Invoke($"vnavmesh timed out after {timeout.TotalSeconds:F0}s from {start} to {destination}.");
+            failure?.Invoke($"Navigation timed out after {timeout.TotalSeconds:F0}s from {start} to {destination}.");
             return null;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -476,7 +474,7 @@ public static class SmartNavigation
         }
         catch (Exception ex)
         {
-            failure?.Invoke($"vnavmesh failed from {start} to {destination}: {ex.GetBaseException().Message}");
+            failure?.Invoke($"Navigation failed from {start} to {destination}: {ex.GetBaseException().Message}");
             return null;
         }
     }

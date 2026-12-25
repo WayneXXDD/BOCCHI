@@ -229,11 +229,11 @@ public class TreasureModule(Plugin _plugin, Config config) : Module(_plugin, con
             return false;
         }
 
-        if (!TryGetIPCSubscriber<VNavmesh>(out var navigation)
+        if (!NavigationService.TryGet(out var navigation)
             || navigation == null
             || !navigation.IsReady())
         {
-            error = "vnavmesh 尚未准备完成。";
+            error = "尋路插件尚未就緒。";
             return false;
         }
 
@@ -266,9 +266,9 @@ public class TreasureModule(Plugin _plugin, Config config) : Module(_plugin, con
             return false;
         }
 
-        if (!TryGetIPCSubscriber<VNavmesh>(out var navigation) || navigation == null || !navigation.IsReady())
+        if (!NavigationService.TryGet(out var navigation) || navigation == null || !navigation.IsReady())
         {
-            error = "vnavmesh not ready";
+            error = "Navigation plugin not ready";
             return false;
         }
 

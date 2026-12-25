@@ -2,8 +2,15 @@
   "modules": {
     "pathfinder": {
       "config": {
+        "navigation_provider": {
+          "label": "Navigation plugin",
+          "tooltip": "Auto prefers MappingTheRealm 2.0 and falls back to vnavmesh when unavailable. Stop automation and navigation before switching.",
+          "options": {
+            "auto": "Auto"
+          }
+        },
         "title": "Pathfinding Config",
-        "text": "This is relevant for the treasure hunting and carrot hunting functionality.\nNote that costs are compared to the total distance of a path in yalms.",
+        "text": "All modes use the selected navigation plugin.\nTreasure and carrot hunts compare travel costs with the total route length in yalms.",
         "return_cost": {
           "label": "Return Cost",
           "tooltip": "The assigned cost of casting return and approaching the Aetheryte."
