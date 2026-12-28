@@ -109,7 +109,8 @@ public sealed class InstanceRotationController
         }
 
         uint potTarget = 0;
-        if (module.Islands.Ready && stateMachine.State == InstanceRotationState.Monitoring)
+        if (stateMachine.State == InstanceRotationState.Monitoring &&
+            (module.Islands.Ready || CampRecoveryDue(module, now)))
         {
             if (module.automator.Activity != null || module.automator.PotFarm != null)
                 module.Islands.Cancel();
@@ -120,7 +121,7 @@ public sealed class InstanceRotationController
                     module.Islands.Cancel();
                 else
                 {
-                    var target = module.Islands.Target(now, module.Config, LivePot());
+                    var target = module.Islands.Target(now, module.Config, LivePot(), recoverCamp: !module.Islands.Ready);
                     if (target != 0 && SafePotExit(module) && IsDailyRoutinesLoaded() &&
                         module.Config.InstanceLeaveProvider.IsLoaded() &&
                         DailyRoutinesModuleBridge.CanLeave(module.Config.InstanceLeaveProvider) &&
@@ -492,6 +493,17 @@ public sealed class InstanceRotationController
     }
 
     private DateTimeOffset nextPotCheck;
+    private DateTimeOffset nextCampCheck;
+
+    private bool CampRecoveryDue(AutomatorModule module, DateTimeOffset now)
+    {
+        if (now < nextCampCheck || module.Islands.Current.Territory != ZoneData.SOUTHHORN)
+            return false;
+        nextCampCheck = now.AddMilliseconds(500);
+        return module.SmartPots && module.Config.PotAlternate &&
+            module.automator.Activity == null && module.automator.PotFarm == null &&
+            module.automator.PotCampExitRequested(module);
+    }
 
     private static bool LivePot() => Svc.Fates.Any(f => PotZoneData.IsPotFate(f.FateId));
 
@@ -537,12 +549,15 @@ public sealed class InstanceRotationController
         pendingExitCommand = false;
         var smart = Reason == InstanceRotationReason.PotReady;
         if (smart && (!CanStart(module) || !SafePotExit(module) ||
-                      module.Islands.Target(DateTimeOffset.UtcNow, module.Config, LivePot()) != stateMachine.PotTarget))
+                      module.Islands.Target(DateTimeOffset.UtcNow, module.Config, LivePot(),
+                          recoverCamp: !module.Islands.Ready && module.automator.PotCampExitRequested(module)) != stateMachine.PotTarget))
         {
             module.Islands.Cancel();
             stateMachine.Reset();
             return false;
         }
+        if (smart && !module.Islands.Ready)
+            Svc.Log.Info("[Pots] Switching to North Horn after failed MTR approaches to the South Horn camp shard.");
         module.Islands.Leaving(DateTimeOffset.UtcNow, smart);
         PrepareForTransition(module);
         Svc.Log.Info($"Sending instance exit: {leaveProvider.GetLeaveCommand()}");

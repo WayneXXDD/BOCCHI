@@ -185,7 +185,11 @@ public abstract class Activity : IDisposable
                 : selectedPlan;
             var pathfinding = new PathfindingChain(vnav, destination, data, stopCheck: ShouldStopNestedWork);
 
-            if (plan.Type != selectedPlan.Type)
+            var camp = module.automator.CampFor(module, PotTravelFate != 0);
+            if (camp?.Blocked(Player.Position) == true)
+                plan = Pots.PotCampRecovery.WalkInstead(plan);
+
+            if (preferBaseCampReturn && plan.Type != selectedPlan.Type)
             {
                 Svc.Log.Info(
                     $"Delayed CE navigation prefers base-camp Return: " +
@@ -224,6 +228,7 @@ public abstract class Activity : IDisposable
                         SkipReturnAtLanding = true,
                         StopCheck = ShouldStopNestedWork,
                     });
+                    returnChain.PotCamp = camp;
                     chain
                         .ConditionalThen(_ => ShouldContinueNavigation(states), returnChain)
                         .ConditionalThen(_ => ShouldContinueNavigation(states), _ => LogReturnFailure(returnChain, plan))
@@ -242,12 +247,14 @@ public abstract class Activity : IDisposable
                         SkipReturnAtLanding = true,
                         StopCheck = ShouldStopNestedWork,
                     });
+                    returnChain.PotCamp = camp;
                     var teleport = ChainHelper.TeleportChain(
                         plan.DestinationAethernet,
                         plan.SourceAethernet,
                         mountAfterTeleport: false,
                         stopCheck: ShouldStopNestedWork);
                     teleport.PotTravelFate = PotTravelFate;
+                    teleport.PotCamp = camp;
                     chain
                         .ConditionalThen(_ => ShouldContinueNavigation(states), returnChain)
                         .ConditionalThen(_ => ShouldContinueNavigation(states), _ => LogReturnFailure(returnChain, plan))
@@ -273,6 +280,7 @@ public abstract class Activity : IDisposable
                         mountAfterTeleport: false,
                         stopCheck: ShouldStopNestedWork);
                     teleport.PotTravelFate = PotTravelFate;
+                    teleport.PotCamp = camp;
                     chain
                         .ConditionalThen(
                             _ => ShouldContinueNavigation(states) && ShouldMountToPathfindTo(sourcePosition),

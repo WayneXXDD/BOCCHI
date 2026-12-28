@@ -1,5 +1,6 @@
 using BOCCHI.ActionHelpers;
 using BOCCHI.Data;
+using BOCCHI.Modules.Automator.Pots;
 using BOCCHI.Enums;
 using BOCCHI.Modules.Automator;
 using BOCCHI.Modules.Buff;
@@ -25,6 +26,7 @@ namespace BOCCHI.Chains;
 
 public partial class ReturnChain(TeleporterModule module, ReturnChainConfig config) : OwnedChainFactory
 {
+    internal PotCampRecovery? PotCamp { get; set; }
     public bool Succeeded { get; private set; }
 
     public string? FailureReason { get; private set; }
@@ -54,8 +56,10 @@ public partial class ReturnChain(TeleporterModule module, ReturnChainConfig conf
         returnCompleted = false;
         movementPrepared = false;
         nextPreparationAtMs = 0;
+        PotCampApproach? camp = null;
         chain.OnFinally(() =>
         {
+            camp?.Cancel();
             if (ReferenceEquals(module.ActiveReturn, this))
                 module.ActiveReturn = null;
         });
@@ -88,15 +92,24 @@ public partial class ReturnChain(TeleporterModule module, ReturnChainConfig conf
         if (config.ApproachAetheryte)
         {
             var vnav = NavigationService.Current;
-            var position = ZoneData.GetBaseCampAethernet().GetData().NavigationPosition;
+            var source = ZoneData.GetBaseCampAethernet().GetData();
+            camp = PotCamp?.Begin(vnav, source);
             var approachStartedAt = 0L;
             long? navigationInactiveSince = null;
 
-            chain.Then(new PathfindAndMoveToChain(vnav, position));
+            if (camp == null)
+                chain.Then(new PathfindAndMoveToChain(vnav, source.NavigationPosition));
             chain.Then(new TaskManagerTask(() =>
             {
                 try
                 {
+                    if (camp != null)
+                    {
+                        if (config.StopCheck?.Invoke() == true) return true;
+                        var done = camp.Poll();
+                        if (done && !camp.Reached) FailureReason = "South pot camp approach stopped before interaction range.";
+                        return done;
+                    }
                     if (config.StopCheck?.Invoke() == true)
                     {
                         vnav.Stop();
@@ -176,7 +189,8 @@ public partial class ReturnChain(TeleporterModule module, ReturnChainConfig conf
                 OnTaskTimeout = (TaskManagerTask _, ref long _) =>
                 {
                     FailureReason = "Timed out approaching the base-camp aethernet.";
-                    vnav.Stop();
+                    if (camp == null) vnav.Stop();
+                    else camp.Cancel();
                 },
             }));
             // A navigation stop is an expected outcome when the user presses
@@ -187,6 +201,7 @@ public partial class ReturnChain(TeleporterModule module, ReturnChainConfig conf
             // shard - it cannot interrupt an in-progress approach.
             chain.BreakIf(() =>
             {
+                if (camp != null && (!camp.Reached || !camp.Valid)) return true;
                 if (config.StopCheck?.Invoke() == true)
                 {
                     AggroAvoidanceNavigation.Stop(vnav);

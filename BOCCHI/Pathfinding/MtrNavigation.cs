@@ -32,6 +32,7 @@ internal sealed class MtrNavigation(IMappingIpc ipc, Func<uint> territory, Func<
     private bool meshReady;
 
     internal bool Available => ipc.Available;
+    internal long Submissions { get; private set; }
     internal bool IsStopping => stopping != null || stopRequested;
     internal bool HasWork => active != null || next != null || IsStopping;
     internal bool IsRunning => next != null || (!IsStopping && movement is { IsCompleted: false });
@@ -109,14 +110,30 @@ internal sealed class MtrNavigation(IMappingIpc ipc, Func<uint> territory, Func<
         return Start(request);
     }
 
-    private bool Start(Request request)
+    // Never displace an existing route for a camp approach. Distinguish a
+    // rejected submission (foreign movement, loading) from an actual failed path.
+    internal bool TryMoveWhenIdle(Vector3 point, out bool submitted)
     {
+        submitted = false;
+        return !HasWork && Valid(point) && canTravel() && Ready()
+            && Start(new Request(territory(), point, false, null, 0, 0), out submitted);
+    }
+
+    internal bool MovingTo(Vector3 point) => active?.End == point && next == null && IsRunning;
+
+    private bool Start(Request request) => Start(request, out _);
+
+    private bool Start(Request request, out bool submitted)
+    {
+        submitted = false;
         try
         {
             if (request.Zone != territory() || !Ready() || ipc.Busy() || ipc.Moving()) return false;
             var task = request.Path != null ? ipc.Follow(request.Path, request.Fly)
                 : request.ObjectId != 0 ? ipc.Approach(request.Zone, request.End, request.ObjectId, request.Range)
                 : ipc.Move(request.End, request.Fly);
+            submitted = true;
+            Submissions++;
             Observe(task);
             if (task.IsFaulted || task.IsCanceled)
             {

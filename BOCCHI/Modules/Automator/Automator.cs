@@ -87,6 +87,41 @@ public class Automator
 
     private bool postActivityReturnPending;
 
+    private PotCampRecovery? potCamp;
+    private bool potReturnOwner;
+
+    private static bool PotActivity(Activity? activity) =>
+        activity is PotWaitActivity || activity is FateActivity && PotZoneData.IsPotFate(activity.data.Id);
+
+    private void SetPotOwner(bool owner)
+    {
+        potReturnOwner = owner;
+        if (!owner) potCamp = null;
+    }
+
+    internal PotCampRecovery? CampFor(AutomatorModule module, bool pot)
+    {
+        if (!pot) return null;
+        var nav = NavigationService.Current;
+        if (!PotCampRecovery.Eligible(pot, module.Config.ShouldFarmPotChests &&
+                module.RunMode != AutomatorRunMode.Completionist, module.IsIndependentNavigationRunning,
+                Svc.ClientState.TerritoryType, nav.Mapping != null))
+            return null;
+        if (potCamp == null || !potCamp.Current(nav))
+            potCamp = new PotCampRecovery(nav.Generation);
+        return potCamp;
+    }
+
+    internal bool PotCampExitRequested(AutomatorModule module)
+    {
+        if (!potReturnOwner || potCamp == null || Activity != null || PotFarm != null ||
+            !module.SmartPots || !module.Config.PotAlternate || !potCamp.Current(NavigationService.Current) ||
+            Svc.ClientState.TerritoryType != ZoneData.SOUTHHORN || module.IsIndependentNavigationRunning ||
+            Svc.Objects.LocalPlayer is not { IsDead: false } player) return false;
+        return potCamp.CanExit(Environment.TickCount64, player.Position, ZoneData.Aetherytes[ZoneData.SOUTHHORN])
+            && NavigationService.Current.Mapping is { HasWork: false } mapping && mapping.Ready();
+    }
+
     private int postActivityReturnAttempts;
 
     private DateTime nextPostActivityReturnAttempt = DateTime.MinValue;
@@ -242,6 +277,7 @@ public class Automator
                     return;
                 }
 
+                SetPotOwner(false);
                 Activity = new CriticalEncounter(data, lifestream, vnav, module, critical);
 
                 if (Activity != null)
@@ -261,6 +297,7 @@ public class Automator
 
                 if (Activity != null)
                 {
+                    SetPotOwner(PotActivity(Activity));
                     preferFateAfterCriticalEncounter = ActivitySelectionPolicy.AfterActivitySelected(
                         preferFateAfterCriticalEncounter,
                         Activity.data.Type);
@@ -352,6 +389,7 @@ public class Automator
                 }
 
                 ClearActivity();
+                SetPotOwner(false);
                 Activity = new CriticalEncounter(replacementCe.Value, lifestream, vnav, module, critical);
                 preferFateAfterCriticalEncounter = ActivitySelectionPolicy.AfterActivitySelected(
                     preferFateAfterCriticalEncounter,
@@ -424,6 +462,7 @@ public class Automator
                 if (joined.HasParticipated && joined.data.Id == pending.data.Id)
                 {
                     pending.Dispose();
+                    SetPotOwner(PotActivity(joined));
                     Activity = joined;
                     Svc.Log.Debug($"[Pots] Already inside FATE {joined.data.Id}, skipping redundant travel.");
                 }
@@ -496,6 +535,7 @@ public class Automator
             && states.GetState() == State.Idle
             && ManagedHunt.Ensure(module, module.RunMode))
         {
+            SetPotOwner(false);
             idleTime = 0;
             return;
         }
@@ -514,12 +554,16 @@ public class Automator
         {
             idleTime = 0;
 
-            Plugin.Chain.Submit(ChainHelper.ReturnChain(new ReturnChainConfig
+            var camp = CampFor(module, potReturnOwner);
+            if (camp?.Blocked(Player.Position) == true) return;
+            var idleReturn = ChainHelper.ReturnChain(new ReturnChainConfig
             {
                 ApproachAetheryte = true,
                 SkipReturnAtLanding = true,
                 StopCheck = () => !module.IsEnabled,
-            }));
+            });
+            idleReturn.PotCamp = camp;
+            Plugin.Chain.Submit(idleReturn);
         }
     }
 
@@ -758,6 +802,7 @@ public class Automator
 
     public void Refresh()
     {
+        SetPotOwner(false);
         lastFateCandidates = null;
         Triage.Reset();
         StopPotChestFarm("automator refreshed");
@@ -777,6 +822,7 @@ public class Automator
 
     public void SuspendForIndependentNavigation(string reason)
     {
+        SetPotOwner(false);
         StopPotChestFarm(reason);
         var hadActivity = Activity != null;
         ClearActivity();
@@ -965,6 +1011,7 @@ public class Automator
         module.Attendance.Joined(fateId);
         CancelPostActivityReturn("pot coffer farm");
         ReleasePostActivityCombatDefense("pot coffer farm");
+        SetPotOwner(true);
         PotFarm = new PotChestFarm(
             module,
             module.potHints,
@@ -1025,6 +1072,7 @@ public class Automator
         if (PotHuntPolicy.EvaluateRotation(module.SmartPots, PotFarm.HasOpenedChest, PotFarm.MissedReward, buffPresent))
             module.Islands.Opened(now);
         PotFarm = null;
+        SetPotOwner(true);
         potFarmBlockedUntilBuffEnds = buffPresent;
         if (module.PluginConfig.TeleporterConfig.ReturnAfterFate)
         {
@@ -1215,8 +1263,9 @@ public class Automator
         return false;
     }
 
-    private static void RecordSelection(AutomatorModule module, Activity activity)
+    private void RecordSelection(AutomatorModule module, Activity activity)
     {
+        SetPotOwner(PotActivity(activity));
         if (activity is FateActivity && module.Config.PotStatistics &&
             module.RunMode != AutomatorRunMode.Completionist && module.Config.ShouldFarmPotChests &&
             PotZoneData.IsPotFate(activity.data.Id))
@@ -1320,6 +1369,13 @@ public class Automator
             return false;
         }
 
+        var camp = CampFor(module, potReturnOwner);
+        if (camp?.Blocked(Player.Position) == true)
+        {
+            CompletePostActivityReturn("[Pots] At camp. Skipping repeated MTR walks to the unreachable shard.");
+            return false;
+        }
+
         var now = DateTime.UtcNow;
         if (now < nextPostActivityReturnAttempt)
         {
@@ -1360,6 +1416,8 @@ public class Automator
             SkipReturnAtLanding = true,
             StopCheck = Stopped,
         });
+        returnChain.PotCamp = camp;
+        if (teleport != null) teleport.PotCamp = camp;
         Svc.Log.Info(
             $"Starting forced base-camp return after {postActivityReturnReason} " +
             $"({attempt}/{MaxPostActivityReturnAttempts}, method={(useAethernet ? "aethernet" : "Return")}, " +

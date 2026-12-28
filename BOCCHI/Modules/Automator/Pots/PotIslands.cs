@@ -225,10 +225,14 @@ internal sealed class PotIslands
         return same;
     }
 
-    public uint Target(DateTimeOffset now, AutomatorConfig cfg, bool live)
+    public uint Target(DateTimeOffset now, AutomatorConfig cfg, bool live, bool recoverCamp = false)
     {
-        if (!Ready) return 0;
-        if (live || now > expires || now < cooldown || !cfg.PotRotation ||
+        // An exhausted MTR camp approach can request a fresh evaluation after a
+        // failed hunt. Never synthesize a chest opening or reset the trip budget.
+        var recovery = !Ready && recoverCamp && bound && Current.Valid && !Travelling &&
+            Current.Territory == ZoneData.SOUTHHORN && cfg.PotAlternate;
+        if (!Ready && !recovery) return 0;
+        if (live || (!recovery && now > expires) || now < cooldown || !cfg.PotRotation ||
             attempts >= Math.Clamp(cfg.PotRetries, 1, 5) ||
             !observed.TryGetValue(Current, out var cycle) || !Fresh(cycle, now) ||
             cycle.PredictedNextSpawnAt - now <= TimeSpan.FromMinutes(

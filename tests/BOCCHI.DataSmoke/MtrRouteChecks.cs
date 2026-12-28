@@ -316,13 +316,13 @@ internal static class MtrRouteChecks
         }
     }
 
-    private sealed class World : IMappingIpc
+    internal sealed class World : IMappingIpc
     {
         public readonly MtrNavigation Nav;
         public uint Zone = 1237, MeshZone = 1237;
         public Vector3? Position = A, Projection;
         public bool Ground = true, Planning, Foreign;
-        public bool CanTravel = true, ThrowStop, ManualMoving;
+        public bool CanTravel = true, ThrowStop, ManualMoving, FailImmediately;
         public int Invalidations;
         public long Now = 10000;
         public bool Available { get; set; } = true;
@@ -372,6 +372,7 @@ internal static class MtrRouteChecks
         public Task Move(Vector3 point, bool fly)
         {
             Starts.Add(point);
+            if (FailImmediately) return Task.FromException(new InvalidOperationException("no-local-path"));
             owns = true;
             Leg = new();
             return Leg.Task;

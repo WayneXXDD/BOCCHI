@@ -171,6 +171,9 @@ public sealed class PotChestFarm
 
     private readonly PotPathWatch route = new();
     private readonly PotPadRoute padRoute = new();
+    private PotMtrPadWatch? mtrPads;
+    private int mtrGeneration;
+    private long padSubmissionBaseline;
     private bool RememberPads => smart && module.Config.PotRecoveryBoost && !onRerollPool && !hasOpenedChest;
     private bool NorthProbe => RememberPads && PotPadMemory.North(TerritoryId, FateId, onRerollPool);
     private Vector3? lastCompassOrigin;
@@ -254,9 +257,12 @@ public sealed class PotChestFarm
             return;
         }
 
+        if (mtrPads != null && (vnav.Mapping == null || vnav.Generation != mtrGeneration || !Recover))
+            mtrPads = null;
         var player = Svc.Objects.LocalPlayer;
         if (player == null || player.IsDead || Svc.Condition[ConditionFlag.BetweenAreas])
         {
+            mtrPads?.Pause();
             bonusCorridor?.Forget();
             if (onRerollPool && (Recover || bonusDefense.Muted)) ReleaseSelfDefense();
             if (smart)
@@ -287,6 +293,7 @@ public sealed class PotChestFarm
         evidence.Observe(hints.OwnReveal, TerritoryId, startedAt, now);
         if (UpdateSelfDefense(vnav))
         {
+            mtrPads?.Pause();
             return;
         }
 
@@ -406,6 +413,7 @@ public sealed class PotChestFarm
     {
         if (Phase != phase)
         {
+            mtrPads?.Pause();
             Svc.Log.Info($"[Pots] {Phase} -> {phase}");
         }
 
@@ -684,12 +692,16 @@ public sealed class PotChestFarm
             if (ExhaustedPaths(vnav, pathTarget, distance, now, staticPad,
                     bonusPad: onRerollPool && liveNearTarget == null,
                     corridor: NorthProbe && liveNearTarget == null && target == PotPadMemory.Corridor,
-                    primaryPad: RememberPads && liveNearTarget == null))
+                    primaryPad: RememberPads && liveNearTarget == null, candidate: liveNearTarget == null))
             {
                 if (RememberPads && liveNearTarget == null)
                 {
                     module.PotFailures.Fail(FateId, target, now);
-                    if (primaryPads.Contains(target)) compass.RememberBlocked(target, player.Position);
+                    if (primaryPads.Contains(target))
+                    {
+                        compass.RememberBlocked(target, player.Position);
+                        mtrPads?.Remember(target, player.Position);
+                    }
                 }
                 SkipCandidate(vnav, "could not reach the pad");
                 return;
@@ -845,7 +857,8 @@ public sealed class PotChestFarm
         var distance = PotTreasureFilter.Distance2D(player.Position, destination);
         if (result == PadResult.Skip || (staticPad ? !PotPadRoute.Arrived(player.Position, destination) : distance > PotApproach.Reach))
         {
-            if (result == PadResult.Skip || ExhaustedPaths(vnav, destination, distance, now, staticPad, bonusPad: onRerollPool, primaryPad: RememberPads))
+            if (result == PadResult.Skip || ExhaustedPaths(vnav, destination, distance, now, staticPad,
+                    bonusPad: onRerollPool, primaryPad: RememberPads, candidate: true))
             {
                 if (result == PadResult.Skip) StopMoving(vnav);
                 if (RememberPads) module.PotFailures.Fail(FateId, pad, now);
@@ -928,6 +941,15 @@ public sealed class PotChestFarm
         var survivors = compass.Select(available, candidates, from, evt.Direction, evt.Distance,
             elixirHintOrigin.HasValue, SearchRemaining(DateTimeOffset.UtcNow),
             point => ProjectProbe(vnav, point), recoverConflicts: RememberPads);
+        if (mtrPads != null && RememberPads && compass.Recovered && survivors.Count == 1 &&
+            search.Skipped(survivors[0]) && mtrPads.SameApproach(survivors[0], from) &&
+            FindUnopenedRevealNear(survivors[0], ChestSearchRadius, ChestSearchRadius) == null &&
+            FindChestNear(survivors[0]) == null)
+        {
+            Svc.Log.Debug("[Pots] MTR compass retry would repeat a blocked approach. Checking remaining pads.");
+            survivors = compass.Select(available, Array.Empty<Vector3>(), from, evt.Direction, evt.Distance,
+                false, SearchRemaining(DateTimeOffset.UtcNow), point => ProjectProbe(vnav, point));
+        }
         if (extraReading && survivors.Count == 0 && candidates.Count > 0)
         {
             elixirHintOrigin = null;
@@ -1720,6 +1742,9 @@ public sealed class PotChestFarm
 
         lastPathDestination = target;
         lastPathIssuedAt = now;
+        // MTR may already have rejected an unreachable path by the next tick.
+        // Count provider calls, never a mere request while the provider was busy.
+        padSubmissionBaseline = vnav.Mapping?.Submissions ?? 0;
 
         // Coffers can sit just off the navmesh; walk the last stretch straight.
         if ((!smart || steering.Attempts == 0) && !passing && !detours.Retrying && !route.WalkedIn && PotApproach.CanWalkIn(distance, target.Y - player.Position.Y, !moving, sameDestination))
@@ -1832,8 +1857,30 @@ public sealed class PotChestFarm
         return retry;
     }
 
-    private bool ExhaustedPaths(NavigationClient vnav, Vector3 target, float distance, DateTimeOffset now, bool staticPad = false, bool bonusPad = false, bool corridor = false, bool primaryPad = false)
+    private bool ExhaustedPaths(NavigationClient vnav, Vector3 target, float distance, DateTimeOffset now,
+        bool staticPad = false, bool bonusPad = false, bool corridor = false, bool primaryPad = false, bool candidate = false)
     {
+        if (candidate && vnav.Mapping != null && Recover && !openTargetId.HasValue && !evidence.Pending &&
+            !recovery.Unresolved && !directionCheck.Pending && !Automator.IsChainActive &&
+            !ninjaHide.IsHolding && !Player.IsCasting && Svc.Objects.LocalPlayer is { } travelerAtPad)
+        {
+            mtrGeneration = vnav.Generation;
+            mtrPads ??= new PotMtrPadWatch();
+            var stalled = mtrPads.Observe(target, travelerAtPad.Position, Environment.TickCount64,
+                lastPathDestination == PathablePosition(target, travelerAtPad.Position.Y) &&
+                vnav.Mapping.Submissions > padSubmissionBaseline ? lastPathIssuedAt : null);
+            if (stalled != PotMtrPadWatch.Result.Continue)
+            {
+                Svc.Log.Info($"[Pots] MTR pad {stalled}, skipping {target} after repeated attempts.");
+                StopMoving(vnav, blocked: true);
+                mtrPads.Pause();
+                route.Reset();
+                steering.Reset();
+                return true;
+            }
+        }
+        else mtrPads?.Pause();
+
         if (smart)
         {
             var tick = Environment.TickCount64;

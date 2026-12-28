@@ -1,4 +1,5 @@
 using BOCCHI.Data;
+using BOCCHI.Modules.Automator.Pots;
 using BOCCHI.Enums;
 using BOCCHI.Modules.Teleporter;
 using BOCCHI.Pathfinding;
@@ -27,6 +28,7 @@ public class TeleportChain(
     private const int LoadingTimeoutMs = 60_000;
 
     internal uint PotTravelFate { get; set; }
+    internal PotCampRecovery? PotCamp { get; set; }
     public bool Succeeded { get; private set; }
 
     public string? FailureReason { get; private set; }
@@ -80,6 +82,7 @@ public class TeleportChain(
         // manual callers are already required to be near a shard, so their
         // closest known shard is the correct fallback.
         var source = sourceAethernet?.GetData() ?? AethernetData.GetClosestToPlayer();
+        var camp = PotCamp?.Begin(vnav, source);
         var sourceApproachStartedAt = 0L;
         long? sourceNavigationInactiveSince = null;
         // Baseline of Lifestream's teleport-request sequence captured right
@@ -140,9 +143,12 @@ public class TeleportChain(
                  && ZoneData.GetDistanceToAethernetShard(source) > interactRange
                  && ActionHelpers.Actions.Sprint.CanCast(),
             _ => ActionHelpers.Actions.Sprint.TryCast());
-        chain.ConditionalThen(
-            _ => !IsStopped() && ZoneData.GetDistanceToAethernetShard(source) > interactRange,
-            new PathfindAndMoveToChain(vnav, ZoneData.GetAethernetShardApproachPosition(source), stopCheck: stopCheck));
+        if (camp == null)
+            chain.ConditionalThen(
+                _ => !IsStopped() && ZoneData.GetDistanceToAethernetShard(source) > interactRange,
+                new PathfindAndMoveToChain(vnav, ZoneData.GetAethernetShardApproachPosition(source), stopCheck: stopCheck));
+        else
+            chain.OnFinally(camp.Cancel);
         chain.Then(new TaskManagerTask(() =>
         {
             try
@@ -152,6 +158,12 @@ public class TeleportChain(
                     return true;
                 }
 
+                if (camp != null)
+                {
+                    var done = camp.Poll();
+                    if (done && !camp.Reached) FailureReason = "South pot camp approach stopped before interaction range.";
+                    return done;
+                }
                 if (ZoneData.GetDistanceToAethernetShard(source) <= interactRange)
                 {
                     vnav.Stop();
@@ -238,11 +250,14 @@ public class TeleportChain(
             {
                 FailureReason =
                     $"Timed out approaching source aethernet {source.Aethernet}.";
-                vnav.Stop();
+                if (camp == null) vnav.Stop();
+                else camp.Cancel();
             },
         }));
 
         chain.BreakIf(CancelIfStopped);
+        if (camp != null)
+            chain.BreakIf(() => !camp.Reached || !camp.Valid || ZoneData.GetDistanceToAethernetShard(source) > interactRange);
         chain.Then(_ => vnav.Stop());
         chain.Then(context =>
         {
