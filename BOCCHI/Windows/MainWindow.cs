@@ -359,31 +359,20 @@ public class MainWindow(Plugin primaryPlugin, Config config) : OcelotMainWindow(
     private const string EnableDrLabel = "啟用 DR 必要模組";
     private const string DisableDrLabel = "停用 DR 必要模組";
 
-    private static readonly string[] RequiredDrIds =
-    [
-        "m_2776b38a", // OccultCrescentHelper
-        "m_a3f904ad", // BetterMKDSupportJobList
-        "m_eb1d2b28", // PhantomJobSwitchCommand
-        "m_6f178894", // AutoCommenceDuty
-        "m_9847479d", // LeaveDutyCommand
-        "m_23f455a4", // FieldEntryCommand
-    ];
-
     private static void SetRequiredDrModules(bool enable)
     {
-        var prefix = enable ? "/pdr load " : "/pdr unload ";
-        foreach (var id in RequiredDrIds)
+        foreach (var command in DailyRoutinesModuleBridge.GetButtonCommands(enable))
         {
             try
             {
-                if (Svc.Commands.ProcessCommand(prefix + id))
+                if (Svc.Commands.ProcessCommand(command))
                     continue;
                 Svc.Chat.PrintError("[BOCCHI] 無法執行 /pdr，請確認 Daily Routines 已啟用。");
             }
             catch (Exception ex)
             {
-                Svc.Log.Error(ex, $"DR command failed: {prefix}{id}");
-                Svc.Chat.PrintError($"[BOCCHI] DR 指令執行失敗 ({id}), 已停止後續指令.");
+                Svc.Log.Error(ex, $"DR command failed: {command}");
+                Svc.Chat.PrintError($"[BOCCHI] DR 指令執行失敗 ({command})，已停止後續指令。");
             }
             return;
         }

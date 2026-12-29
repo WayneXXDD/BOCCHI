@@ -3058,14 +3058,63 @@ foreach (var flag in new[] { "true", "false", "null", "1", "\"true\"" })
     using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(sample));
     Assert(DailyRoutinesModuleBridge.LeaveEnabled(stream) == (flag == "true"), "Only the verified DR leave ID permits fallback.");
 }
+// Match DR 2.3.4.1 ModuleIDs independently of the production list.
+var drButtonIds = new[]
+{
+    "m_bb59931e", "m_a3f904ad", "m_466f2eee", "m_23f455a4",
+    "m_6f178894", "m_b5d22f1b", "m_eb1d2b28", "m_9847479d",
+};
+foreach (var enable in new[] { true, false })
+{
+    var commands = DailyRoutinesModuleBridge.GetButtonCommands(enable).ToArray();
+    var prefix = enable ? "/pdr load " : "/pdr unload ";
+    Assert(commands.Length == 8 && commands.Distinct().Count() == 8 &&
+           commands.SequenceEqual(drButtonIds.Select(id => prefix + id)),
+        "Each DR toggle must dispatch the eight current IDs exactly once, without the retired helper.");
+}
 var drButtonSource = File.ReadAllText(Path.Combine("BOCCHI", "Windows", "MainWindow.cs"));
-var drGroupSource = drButtonSource.Split("string[] RequiredDrIds =",StringSplitOptions.None)[1].Split("];",StringSplitOptions.None)[0];
-Assert(Regex.Matches(drGroupSource, "m_[0-9a-f]{8}").Select(x=>x.Value).Order().SequenceEqual(
-    new[]{"m_2776b38a","m_a3f904ad","m_eb1d2b28","m_6f178894","m_9847479d","m_23f455a4"}.Order())
-    && drButtonSource.Contains("enable ? \"/pdr load \" : \"/pdr unload \"")
-    && Regex.Matches(drButtonSource, @"SetRequiredDrModules\(true\)").Count==2
-    && Regex.Matches(drButtonSource, @"SetRequiredDrModules\(false\)").Count==2,
-    "Compact and full panels must toggle only the six DR modules.");
+Assert(drButtonSource.Contains("DailyRoutinesModuleBridge.GetButtonCommands(enable)")
+    && drButtonSource.Contains("Svc.Commands.ProcessCommand(command)")
+    && Regex.Matches(drButtonSource, @"SetRequiredDrModules\(true\)").Count == 2
+    && Regex.Matches(drButtonSource, @"SetRequiredDrModules\(false\)").Count == 2,
+    "Compact and full panels must use the same DR command list.");
+var drFixture = Directory.CreateTempSubdirectory("bocchi-dr-");
+try
+{
+    var currentFile = Path.Combine(drFixture.CreateSubdirectory("DailyRoutines").FullName, "PluginConfig.json");
+    var oldFile = Path.Combine(drFixture.FullName, "DailyRoutines.json");
+    var currentVersion = new Version(2, 3, 4, 1);
+    var legacyVersion = new Version(2, 3, 3, 1);
+    const string on = """{"ModuleEnabled":{"m_9847479d":true}}""";
+    const string off = """{"ModuleEnabled":{"m_9847479d":false,"m_23f455a4":true}}""";
+    bool ReadDr(Version version) => DailyRoutinesModuleBridge.LeaveEnabledFromConfig(drFixture.FullName, version);
+    Assert(!ReadDr(currentVersion) && !ReadDr(legacyVersion), "Missing DR files cannot allow leave.");
+    File.WriteAllText(oldFile, on);
+    Assert(ReadDr(legacyVersion) && !ReadDr(currentVersion), "Current DR cannot trust a legacy-only flag.");
+    File.WriteAllText(currentFile, off);
+    Assert(!ReadDr(new Version(2, 3, 4, 0)) && !ReadDr(currentVersion) && ReadDr(legacyVersion),
+        "DR 2.3.4 must ignore the stale root flag.");
+    File.WriteAllText(oldFile, off);
+    File.WriteAllText(currentFile, on);
+    Assert(ReadDr(currentVersion) && !ReadDr(legacyVersion), "Use the config of the loaded version.");
+    File.WriteAllText(oldFile, on);
+    foreach (var invalid in new[] { "", "null", "{}", "[]", """{"ModuleEnabled":null}""", """{"ModuleEnabled":{"m_3f3c94f5":true}}""" })
+    {
+        File.WriteAllText(currentFile, invalid);
+        Assert(!ReadDr(currentVersion), "Invalid or unrelated flags must not enable leave.");
+    }
+    File.WriteAllText(currentFile, "{");
+    try
+    {
+        Assert(!ReadDr(currentVersion), "Do not use the old file while the new file is being written.");
+    }
+    catch (JsonException) { /* CanLeave catches the parse failure and denies leave. */ }
+}
+finally
+{
+    drFixture.Delete(recursive: true);
+}
+Console.WriteLine("DR: eight load/unload pairs, both panels, entry isolation and version-specific leave config passed.");
 var dailyRoutinesBridgeSource = File.ReadAllText(Path.Combine(
     "BOCCHI", "Modules", "Automator", "DailyRoutinesModuleBridge.cs"));
 Assert(!dailyRoutinesBridgeSource.Contains("AutoTalkSkip", StringComparison.Ordinal)

@@ -1,4 +1,5 @@
 using ECommons.DalamudServices;
+using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc.Exceptions;
 using System;
 using System.Collections.Generic;
@@ -31,6 +32,25 @@ public static class DailyRoutinesModuleBridge
     public const string LeaveDutyModuleId = "m_9847479d";
     public const string EntryCommand = "/pdrfe";
 
+    // Only the two explicit buttons toggle all eight. Automatic entry needs /pdrfe alone.
+    private static readonly string[] ButtonModuleIds =
+    [
+        "m_bb59931e", // EnhancedOccultCrescentSupportJob
+        "m_a3f904ad", // BetterMKDSupportJobList
+        "m_466f2eee", // AutoHuntOccultCrescentTreasures
+        FieldEntryCommandModuleName,
+        "m_6f178894", // AutoCommenceDuty
+        "m_b5d22f1b", // AutoNotifyOccultCrescentEvents
+        "m_eb1d2b28", // PhantomJobSwitchCommand
+        LeaveDutyModuleId,
+    ];
+
+    internal static IEnumerable<string> GetButtonCommands(bool enable)
+    {
+        foreach (var id in ButtonModuleIds)
+            yield return enable ? GetLoadCommand(id) : $"/pdr unload {id}";
+    }
+
     public static IReadOnlyList<string> RequiredModuleNames { get; } =
         new[] { FieldEntryCommandModuleName };
 
@@ -39,7 +59,8 @@ public static class DailyRoutinesModuleBridge
         if (provider != InstanceLeaveProvider.DailyRoutines)
             return true;
 
-        if (!IsLoaded) return false;
+        var plugin = LoadedPlugin;
+        if (plugin == null) return false;
         try
         {
             var live = Svc.PluginInterface.GetIpcSubscriber<string, bool?>(IsModuleEnabledIpcName)
@@ -53,8 +74,7 @@ public static class DailyRoutinesModuleBridge
         {
             var parent = Svc.PluginInterface.ConfigDirectory.Parent;
             if (parent == null) return false;
-            using var stream = File.OpenRead(Path.Combine(parent.FullName, "DailyRoutines.json"));
-            return stream.Length is > 0 and <= 8388608 && LeaveEnabled(stream);
+            return LeaveEnabledFromConfig(parent.FullName, plugin.Version);
         }
         catch (Exception ex)
         {
@@ -63,16 +83,31 @@ public static class DailyRoutinesModuleBridge
         }
     }
 
+    // DR 2.3.4 moved its live configuration and can leave a stale root file behind.
+    // Never grant permission to leave based on the other version's file.
+    internal static bool LeaveEnabledFromConfig(string configRoot, Version version)
+    {
+        var path = version >= new Version(2, 3, 4)
+            ? Path.Combine(configRoot, PluginInternalName, "PluginConfig.json")
+            : Path.Combine(configRoot, "DailyRoutines.json");
+        if (!File.Exists(path)) return false;
+        using var stream = File.OpenRead(path);
+        return stream.Length is > 0 and <= 8388608 && LeaveEnabled(stream);
+    }
+
     public static bool LeaveEnabled(Stream input)
     {
         using var document = JsonDocument.Parse(input);
-        return document.RootElement.TryGetProperty("ModuleEnabled", out var flags)
+        return document.RootElement.ValueKind == JsonValueKind.Object
+            && document.RootElement.TryGetProperty("ModuleEnabled", out var flags)
             && flags.ValueKind == JsonValueKind.Object
             && flags.TryGetProperty(LeaveDutyModuleId, out var value)
             && value.ValueKind == JsonValueKind.True;
     }
 
-    public static bool IsLoaded => Svc.PluginInterface.InstalledPlugins.Any(plugin =>
+    public static bool IsLoaded => LoadedPlugin != null;
+
+    private static IExposedPlugin? LoadedPlugin => Svc.PluginInterface.InstalledPlugins.FirstOrDefault(plugin =>
         string.Equals(plugin.InternalName, PluginInternalName, StringComparison.OrdinalIgnoreCase)
         && plugin.IsLoaded);
 
