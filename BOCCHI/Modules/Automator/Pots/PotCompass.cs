@@ -13,7 +13,7 @@ public sealed class PotCompass
     private readonly List<Reading> history = new(10);
     private readonly List<Vector3> searched = new(10);
     private Dictionary<Vector3, Vector3>? blocked;
-    private bool retried;
+    private Vector3? retried;
     private bool closeProbeTried;
     private int probes;
 
@@ -54,7 +54,7 @@ public sealed class PotCompass
     // chests and repeated probes must not re-enter the candidate queue.
     internal void RememberBlocked(Vector3 pad, Vector3 from)
     {
-        if (!retried) (blocked ??= new())[pad] = from;
+        if (!retried.HasValue) (blocked ??= new())[pad] = from;
     }
 
     private int Matches(Vector3 point)
@@ -84,8 +84,26 @@ public sealed class PotCompass
         return point;
     }
 
+    // The local projection is only a search hint. Never insert it into the static pad table.
+    internal bool HasCloseProbe => LocalProbe && history.Count >= 2 &&
+        history[^2].Range == PotHintDistance.Close && history[^1].Range == PotHintDistance.Immediate &&
+        Distance2D(history[^2].From, history[^1].From) >= 8f;
+
+    internal bool ConfirmsProbe(Vector3 point)
+    {
+        if (!HasCloseProbe || !float.IsFinite(point.LengthSquared())) return false;
+        for (int i = history.Count - 2; i < history.Count; i++)
+        {
+            var h = history[i];
+            if (!FitsDistance(Distance2D(h.From, point), h.Range) ||
+                AngleDelta(Bearing(h.From, point), h.Bearing) > OctantTolerance)
+                return false;
+        }
+        return true;
+    }
+
     private List<Vector3> Recover(List<Vector3> ranked, List<Vector3> fresh, PotHintDirection direction,
-        TimeSpan remaining, Func<Vector3, Vector3?> project)
+        TimeSpan remaining, Func<Vector3, Vector3?> project, bool southPrimary)
     {
         var (from, angle, range) = history[^1];
         bool Fits(Vector3 p) => FitsDistance(Distance2D(from, p), range);
@@ -97,15 +115,32 @@ public sealed class PotCompass
 
         // One new approach per chest, from a materially different position,
         // only if the most recent reading and a majority support the pad.
-        if (!retried && blocked is { } failed && remaining.TotalSeconds > 45)
+        if (!retried.HasValue && blocked is { } failed && remaining.TotalSeconds > 45)
         {
             var retries = Narrow(failed.Keys.Where(p => !Visited(p) && Fits(p) &&
                 Distance2D(from, failed[p]) >= 60 && Matches(p) * 2 > history.Count),
                 from, direction, range, OctantTolerance);
             if (retries.Count > 0)
             {
-                retried = true;
-                return [retries.OrderByDescending(Matches).First()];
+                retried = retries.OrderByDescending(Matches).First();
+                return [retried.Value];
+            }
+        }
+
+        // South 1977: a Far hint from a new slope can be much stronger evidence
+        // than the earlier BeyondFar retry. Never substitute a cross-island route
+        // when a different blocked pad matches every reading from this hunt.
+        if (southPrimary && range == PotHintDistance.Far && history.Count >= 3 &&
+            retried is { } previous && blocked is { } routes && remaining.TotalSeconds > 45 &&
+            alternatives.Count == 0 && !ranked.Any(Fits) && Distance2D(from, history[^2].From) >= 60)
+        {
+            var localRetries = Narrow(routes.Keys.Where(p => p != previous && !Visited(p) && Fits(p) &&
+                Distance2D(from, routes[p]) >= 60 && Matches(p) == history.Count),
+                from, direction, range, OctantTolerance);
+            if (localRetries.Count != 0)
+            {
+                blocked = null; // at most one extra approach per primary coffer
+                return [localRetries[0]];
             }
         }
 
@@ -128,7 +163,7 @@ public sealed class PotCompass
 
     internal List<Vector3> Select(List<Vector3> available, IEnumerable<Vector3> candidates, Vector3 from,
         PotHintDirection direction, PotHintDistance range, bool confirmed, TimeSpan remaining,
-        Func<Vector3, Vector3?> project, bool recoverConflicts)
+        Func<Vector3, Vector3?> project, bool recoverConflicts, bool southPrimary = false)
     {
         LocalProbe = false;
         Recovered = false;
@@ -174,7 +209,7 @@ public sealed class PotCompass
         // reading. Re-open the filtered pool only if independent hints disagree.
         if (recoverConflicts && newReading && history.Count >= 2 && bearing.HasValue &&
             range is PotHintDistance.Close or PotHintDistance.Far or PotHintDistance.BeyondFar)
-            ranked = Recover(ranked, fresh, direction, remaining, project);
+            ranked = Recover(ranked, fresh, direction, remaining, project, southPrimary);
 
         if (ranked.Count == 0)
             ranked = Narrow(fresh, from, direction, range, WideTolerance);

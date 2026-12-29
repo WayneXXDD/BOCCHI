@@ -175,6 +175,8 @@ public sealed class PotChestFarm
     private int mtrGeneration;
     private long padSubmissionBaseline;
     private bool RememberPads => smart && module.Config.PotRecoveryBoost && !onRerollPool && !hasOpenedChest;
+    private PotSouth1977? southReveal;
+    private bool SouthPrimary => PotSouth1977.Applies(TerritoryId, FateId, onRerollPool, hasOpenedChest || HasOpenedChest) && Recover;
     private bool NorthProbe => RememberPads && PotPadMemory.North(TerritoryId, FateId, onRerollPool);
     private Vector3? lastCompassOrigin;
     private bool corridorChecked;
@@ -940,7 +942,8 @@ public sealed class PotChestFarm
         var available = pool.Where(p => !search.Skipped(p) && !IsPadOpened(p)).ToList();
         var survivors = compass.Select(available, candidates, from, evt.Direction, evt.Distance,
             elixirHintOrigin.HasValue, SearchRemaining(DateTimeOffset.UtcNow),
-            point => ProjectProbe(vnav, point), recoverConflicts: RememberPads);
+            point => ProjectProbe(vnav, point), recoverConflicts: RememberPads,
+            southPrimary: SouthPrimary && !extraReading && !openTargetId.HasValue && !evidence.Pending);
         if (mtrPads != null && RememberPads && compass.Recovered && survivors.Count == 1 &&
             search.Skipped(survivors[0]) && mtrPads.SameApproach(survivors[0], from) &&
             FindUnopenedRevealNear(survivors[0], ChestSearchRadius, ChestSearchRadius) == null &&
@@ -998,7 +1001,9 @@ public sealed class PotChestFarm
             FindChestNear(survivors[0]) == null &&
             module.PotFailures.PreferAlternative(FateId, survivors, from, evt.Distance, DateTimeOffset.UtcNow))
             Svc.Log.Debug($"[Pots] Recent route failure; prioritizing {survivors[0]} and retaining fallback.");
+        var confirmLocal = SouthPrimary && !extraReading && elixirHintOrigin.HasValue && compass.HasCloseProbe && survivors.Count == 1;
         NarrowTo(survivors);
+        if (confirmLocal) southReveal = new PotSouth1977(survivors[0]);
         if (module.Config.PotStatistics)
             Svc.Log.Info($"[Pots] Hint {evt.Direction} {evt.Distance}: {survivors.Count} pads remain. origin={from}, next={survivors[0]}, bonus={onRerollPool}.");
         else
@@ -1008,6 +1013,7 @@ public sealed class PotChestFarm
 
     private void NarrowTo(IEnumerable<Vector3> survivors, bool countReading = true)
     {
+        southReveal = null;
         candidates = new Queue<Vector3>(survivors);
         if (countReading) hintsApplied++;
         elixirAttempts = 0;
@@ -1093,6 +1099,7 @@ public sealed class PotChestFarm
 
         search = new PotSearchProgress();
         compass = new PotCompass();
+        southReveal = null;
         elixirHintOrigin = null;
         hintsApplied = 0;
         onRerollPool = true;
@@ -1165,6 +1172,7 @@ public sealed class PotChestFarm
 
     private void SkipCandidate(NavigationClient vnav, string reason)
     {
+        southReveal = null;
         if (candidates.Count > 0)
         {
             Svc.Log.Info($"[Pots] Skipping pad {candidates.Peek()}: {reason}.");
@@ -1293,6 +1301,11 @@ public sealed class PotChestFarm
         chests.Clear();
         var own = hints.OwnReveal;
         var collect = evidence.BeginPass(now);
+        var probe = southReveal;
+        bool snapshot = probe != null && SouthPrimary && Phase == PotChestFarmPhase.SearchingCandidates;
+        bool inspect = probe != null && SouthPrimary && !openTargetId.HasValue &&
+            Phase == PotChestFarmPhase.OpeningReveal && recovery.Waiting(now) && probe.CanInspect(own, now);
+        IGameObject? offPad = null;
         foreach (var obj in Svc.Objects)
         {
             if (obj == null || !obj.IsValid() || obj.IsDead)
@@ -1302,6 +1315,14 @@ public sealed class PotChestFarm
 
             if (RevealCofferBaseIds.Contains(obj.BaseId))
             {
+                if (snapshot) probe?.Before(obj.GameObjectId);
+                // A locked coffer must remain visible during the cast, including
+                // when targetability changes or the acquisition window closes.
+                if (probe != null && probe.Holds(obj.GameObjectId, openTargetId))
+                {
+                    reveals.Add(obj);
+                    continue;
+                }
                 if (own == null) continue;
                 var position = obj.Position;
                 if (!own.Matches(position, TerritoryId, now))
@@ -1316,7 +1337,17 @@ public sealed class PotChestFarm
                 }
 
                 var match = PotTreasureFilter.ClassifyPad(position, potPads, otherCofferSpots);
+                if (inspect && match == PotPadMatch.OffPad && probe != null && !probe.Reported &&
+                    PotTreasureFilter.Distance2D(own.Origin, position) <= 10 && module.Config.PotStatistics)
+                {
+                    probe.Reported = true;
+                    Svc.Log.Info($"[Pots] 1977 nearby off-pad coffer at {position}, targetable={obj.IsTargetable}, bearings={compass.ConfirmsProbe(position)}.");
+                }
                 if (match == PotPadMatch.Valid) reveals.Add(obj);
+                else if (inspect && probe != null && PotTreasureFilter.Distance2D(own.Origin, position) <= 10 &&
+                    probe.Observe(obj.GameObjectId, now) && match == PotPadMatch.OffPad &&
+                    obj.IsTargetable && !IsOpened(obj))
+                    offPad = obj;
                 if (collect)
                     evidence.Candidate(own.Origin, position, match switch
                     {
@@ -1334,6 +1365,15 @@ public sealed class PotChestFarm
                     PotTreasureFilter.IsOnPotPad(obj.Position, potPads, otherCofferSpots))
                     chests.Add(obj);
             }
+        }
+        if (inspect && offPad == null) probe?.Missing();
+        if (offPad != null && reveals.Count == 0 && probe != null && own != null &&
+            Svc.Objects.LocalPlayer is { } player &&
+            probe.TryLock(own, now, compass, offPad.GameObjectId, offPad.Position, offPad.OwnerId,
+                player.EntityId, potPads, otherCofferSpots))
+        {
+            reveals.Add(offPad);
+            Svc.Log.Info($"[Pots] 1977 confirmed a new off-pad candidate at {offPad.Position} after two local hints.");
         }
     }
 
@@ -1565,6 +1605,8 @@ public sealed class PotChestFarm
     {
         if (!TryUseElixirItem()) return false;
 
+        if (!bonusProbe && Phase == PotChestFarmPhase.SearchingCandidates)
+            southReveal?.Sent(now);
         if (!bonusProbe)
         {
             elixirAttempts++;

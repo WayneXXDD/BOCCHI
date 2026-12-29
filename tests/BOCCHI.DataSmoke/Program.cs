@@ -4032,6 +4032,7 @@ PotApproachChecks.Run();
 PotRecoveryChecks.Run();
 PotTravelChecks.Run();
 PotCompassChecks.Run();
+PotSouth1977Checks.Run(Assert);
 Carrot43Checks.Run();
 CarrotSafetyChecks.Run();
 CarrotQueueChecks.Run();
